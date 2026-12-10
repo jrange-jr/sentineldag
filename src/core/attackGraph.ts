@@ -17,6 +17,11 @@ function addNodeUnique(nodes: Map<string, GraphNode>, node: GraphNode): void {
   }
 }
 
+function extractAwsAccountId(arn: string): string {
+  const parts = arn.split(':');
+  return parts[4] && /^\d{12}$/.test(parts[4]) ? parts[4] : '123456789012';
+}
+
 function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysis {
   const nodes = new Map<string, GraphNode>();
   const edges: GraphEdge[] = [];
@@ -38,14 +43,17 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
   }
 
   const adminTargets = iam.principals.filter((p) => p.isAdminTarget);
+  const firstPrincipalArn = iam.principals[0]?.arn ?? '';
+  const inferredAccountId = extractAwsAccountId(adminTargets[0]?.arn ?? firstPrincipalArn);
   const defaultAdminId = adminTargets[0]?.id ?? 'role:prod-admin';
-  const defaultAdminArn = adminTargets[0]?.arn ?? 'arn:aws:iam::123456789012:role/prod-admin';
+  const defaultAdminArn = adminTargets[0]?.arn ?? `arn:aws:iam::${inferredAccountId}:role/prod-admin`;
   if (!nodes.has(defaultAdminId)) {
     addNodeUnique(nodes, { id: defaultAdminId, label: 'prod-admin', kind: 'TARGET_ADMIN' });
   }
 
   for (const p of iam.principals) {
     if (p.isAdminTarget) continue;
+    const acct = extractAwsAccountId(p.arn) || inferredAccountId;
 
     // 1. Transitive sts:AssumeRole edges to other principals
     for (const target of iam.principals) {
@@ -74,7 +82,7 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
     const canCreateLambda = evaluateIamAccess(iam, {
       principalId: p.id,
       action: 'lambda:CreateFunction',
-      resource: 'arn:aws:lambda:us-east-1:123456789012:function:*',
+      resource: `arn:aws:lambda:us-east-1:${acct}:function:*`,
       context: {},
     });
     if (canCreateLambda.allowed) {
@@ -122,7 +130,7 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
     const canRunEc2 = evaluateIamAccess(iam, {
       principalId: p.id,
       action: 'ec2:RunInstances',
-      resource: 'arn:aws:ec2:us-east-1:123456789012:instance/*',
+      resource: `arn:aws:ec2:us-east-1:${acct}:instance/*`,
       context: {},
     });
     if (canRunEc2.allowed) {
@@ -172,7 +180,7 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
       {
         action: 'iam:CreatePolicyVersion',
         ruleId: 'CREATE_POLICY_VERSION',
-        resource: 'arn:aws:iam::123456789012:policy/*',
+        resource: `arn:aws:iam::${acct}:policy/*`,
       },
     ];
 

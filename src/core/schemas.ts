@@ -44,6 +44,43 @@ export function measureMaxDepth(value: unknown, current = 0): number {
   return max;
 }
 
+function validateIamPolicyObject(pol: unknown, label: string, errors: string[]): void {
+  if (!pol || typeof pol !== 'object' || Array.isArray(pol)) {
+    errors.push(`${label} must be a policy object.`);
+    return;
+  }
+  const p = pol as { id?: unknown; Statement?: unknown };
+  if (typeof p.id !== 'string' || p.id.trim().length === 0) {
+    errors.push(`${label} requires non-empty string "id".`);
+  }
+  if (!Array.isArray(p.Statement)) {
+    errors.push(`${label} must include a Statement array.`);
+    return;
+  }
+  for (const stmt of p.Statement) {
+    if (!stmt || typeof stmt !== 'object' || Array.isArray(stmt)) {
+      errors.push(`Statement in ${label} must be an object.`);
+      continue;
+    }
+    const s = stmt as { Effect?: unknown; Action?: unknown; Resource?: unknown };
+    if (s.Effect !== 'Allow' && s.Effect !== 'Deny') {
+      errors.push(`Statement in ${label} has invalid Effect "${String(s.Effect)}".`);
+    }
+    const actions = Array.isArray(s.Action) ? s.Action : [s.Action];
+    for (const act of actions) {
+      if (typeof act !== 'string' || !VALID_ACTION_REGEX.test(act)) {
+        errors.push(`Invalid IAM Action syntax "${String(act)}" in ${label}.`);
+      }
+    }
+    const resources = Array.isArray(s.Resource) ? s.Resource : [s.Resource];
+    for (const res of resources) {
+      if (typeof res !== 'string' || !VALID_ARN_OR_WILDCARD_REGEX.test(res)) {
+        errors.push(`Invalid IAM Resource ARN "${String(res)}" in ${label}.`);
+      }
+    }
+  }
+}
+
 export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult {
   const errors: string[] = [];
 
@@ -78,6 +115,25 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
   }
   if (!Array.isArray(obj.workloadContracts)) {
     errors.push('Bundle "workloadContracts" must be an array.');
+  } else {
+    obj.workloadContracts.forEach((wc, idx) => {
+      if (!wc || typeof wc !== 'object' || Array.isArray(wc)) {
+        errors.push(`workloadContracts[${idx}] must be an object.`);
+        return;
+      }
+      if (typeof wc.id !== 'string' || typeof wc.description !== 'string' || typeof wc.expectedAllowed !== 'boolean') {
+        errors.push(`workloadContracts[${idx}] requires string id, string description, and boolean expectedAllowed.`);
+      }
+      if (wc.kind !== 'AWS_IAM' && wc.kind !== 'K8S_RBAC') {
+        errors.push(`workloadContracts[${idx}] kind must be AWS_IAM or K8S_RBAC.`);
+      }
+      if (wc.kind === 'AWS_IAM' && (!wc.iamRequest || typeof wc.iamRequest.principalId !== 'string' || typeof wc.iamRequest.action !== 'string' || typeof wc.iamRequest.resource !== 'string')) {
+        errors.push(`workloadContracts[${idx}] AWS_IAM contract requires valid iamRequest.`);
+      }
+      if (wc.kind === 'K8S_RBAC' && (!wc.k8sRequest || typeof wc.k8sRequest.subject !== 'string' || typeof wc.k8sRequest.namespace !== 'string' || typeof wc.k8sRequest.resource !== 'string' || typeof wc.k8sRequest.verb !== 'string')) {
+        errors.push(`workloadContracts[${idx}] K8S_RBAC contract requires valid k8sRequest.`);
+      }
+    });
   }
 
   if (obj.kind === 'AWS_IAM') {
@@ -89,29 +145,23 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
           errors.push('Each IAM principal requires string "id", string "arn", and array "identityPolicies".');
           continue;
         }
-        for (const pol of p.identityPolicies) {
-          if (!pol || !Array.isArray(pol.Statement)) {
-            errors.push(`Policy on principal ${p.id} must include a Statement array.`);
-            continue;
-          }
-          for (const stmt of pol.Statement) {
-            if (stmt.Effect !== 'Allow' && stmt.Effect !== 'Deny') {
-              errors.push(`Statement in ${pol.id} has invalid Effect "${String(stmt.Effect)}".`);
-            }
-            const actions = Array.isArray(stmt.Action) ? stmt.Action : [stmt.Action];
-            for (const act of actions) {
-              if (typeof act !== 'string' || !VALID_ACTION_REGEX.test(act)) {
-                errors.push(`Invalid IAM Action syntax "${String(act)}" in ${pol.id}.`);
-              }
-            }
-            const resources = Array.isArray(stmt.Resource) ? stmt.Resource : [stmt.Resource];
-            for (const res of resources) {
-              if (typeof res !== 'string' || !VALID_ARN_OR_WILDCARD_REGEX.test(res)) {
-                errors.push(`Invalid IAM Resource ARN "${String(res)}" in ${pol.id}.`);
-              }
-            }
-          }
+        p.identityPolicies.forEach((pol, i) => validateIamPolicyObject(pol, `principal[${p.id}].identityPolicies[${i}]`, errors));
+        if (p.permissionBoundary !== undefined) {
+          validateIamPolicyObject(p.permissionBoundary, `principal[${p.id}].permissionBoundary`, errors);
         }
+        if (p.trustPolicy !== undefined) {
+          validateIamPolicyObject(p.trustPolicy, `principal[${p.id}].trustPolicy`, errors);
+        }
+      }
+      if (!Array.isArray(obj.iam.scps)) {
+        errors.push('AWS_IAM bundle requires "iam.scps" array.');
+      } else {
+        obj.iam.scps.forEach((scp, i) => validateIamPolicyObject(scp, `iam.scps[${i}]`, errors));
+      }
+      if (!Array.isArray(obj.iam.resourcePolicies)) {
+        errors.push('AWS_IAM bundle requires "iam.resourcePolicies" array.');
+      } else {
+        obj.iam.resourcePolicies.forEach((rp, i) => validateIamPolicyObject(rp, `iam.resourcePolicies[${i}]`, errors));
       }
     }
   }
@@ -119,6 +169,43 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
   if (obj.kind === 'K8S_RBAC') {
     if (!obj.k8s || typeof obj.k8s !== 'object' || !Array.isArray(obj.k8s.roles) || !Array.isArray(obj.k8s.bindings)) {
       errors.push('K8S_RBAC bundle requires "k8s.roles" and "k8s.bindings" arrays.');
+    } else {
+      obj.k8s.roles.forEach((role, idx) => {
+        if (!role || typeof role !== 'object' || Array.isArray(role)) {
+          errors.push(`k8s.roles[${idx}] must be an object.`);
+          return;
+        }
+        if ((role.kind !== 'Role' && role.kind !== 'ClusterRole') || typeof role.name !== 'string' || !Array.isArray(role.rules)) {
+          errors.push(`k8s.roles[${idx}] requires valid kind, string name, and rules array.`);
+        } else {
+          role.rules.forEach((rule, rIdx) => {
+            if (!rule || typeof rule !== 'object' || !Array.isArray(rule.apiGroups) || !Array.isArray(rule.resources) || !Array.isArray(rule.verbs)) {
+              errors.push(`k8s.roles[${idx}].rules[${rIdx}] requires apiGroups, resources, and verbs arrays.`);
+            }
+          });
+        }
+      });
+      obj.k8s.bindings.forEach((binding, idx) => {
+        if (!binding || typeof binding !== 'object' || Array.isArray(binding)) {
+          errors.push(`k8s.bindings[${idx}] must be an object.`);
+          return;
+        }
+        if (
+          (binding.kind !== 'RoleBinding' && binding.kind !== 'ClusterRoleBinding') ||
+          typeof binding.name !== 'string' ||
+          !Array.isArray(binding.subjects) ||
+          !binding.roleRef ||
+          typeof binding.roleRef.name !== 'string'
+        ) {
+          errors.push(`k8s.bindings[${idx}] requires valid kind, name, subjects array, and roleRef.`);
+        } else {
+          binding.subjects.forEach((sub, sIdx) => {
+            if (!sub || typeof sub !== 'object' || typeof sub.name !== 'string' || (sub.kind !== 'ServiceAccount' && sub.kind !== 'User' && sub.kind !== 'Group')) {
+              errors.push(`k8s.bindings[${idx}].subjects[${sIdx}] requires valid kind and string name.`);
+            }
+          });
+        }
+      });
     }
   }
 

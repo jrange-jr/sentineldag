@@ -73,6 +73,43 @@ function buildConditionedStatementsFromContracts(
   return stmts;
 }
 
+function extractAccountId(arn: string): string {
+  const parts = arn.split(':');
+  return parts[4] && /^\d{12}$/.test(parts[4]) ? parts[4] : '123456789012';
+}
+
+function applyUntrustedPatches(
+  bundle: PolicyBundle,
+  untrustedProposal: UntrustedProposal
+): boolean {
+  if (!bundle.iam || !untrustedProposal.patches || untrustedProposal.patches.length === 0) {
+    return false;
+  }
+  let appliedAny = false;
+  for (const patch of untrustedProposal.patches) {
+    if (!patch.principalId || !patch.action) continue;
+    const principal = bundle.iam.principals.find(
+      (p) => (p.id === patch.principalId || p.arn === patch.principalId) && !p.isAdminTarget
+    );
+    if (!principal) continue;
+    const stmt: IAMStatement = {
+      Sid: patch.statementSid ?? 'GeminiProposedPatch',
+      Effect: 'Allow',
+      Action: patch.action,
+      Resource: patch.resource ?? '*',
+    };
+    principal.identityPolicies = [
+      {
+        id: 'gemini-proposed-identity',
+        Version: '2012-10-17',
+        Statement: [stmt],
+      },
+    ];
+    appliedAny = true;
+  }
+  return appliedAny;
+}
+
 function synthesizeAwsRound(
   current: PolicyBundle,
   round: number,
@@ -87,6 +124,24 @@ function synthesizeAwsRound(
   const hasSecondarySafetyCx =
     hasLivenessCx && counterexamples.some((c) => c.type === 'SAFETY' && c.round >= 2);
 
+  // If an untrusted Gemini BYOK proposal contains concrete patches on Round 1 (or when no Boundary override yet),
+  // materialize the proposal directly onto the candidate AST so the FormalVerifier can verify or reject it!
+  if (
+    untrustedProposal?.patches &&
+    untrustedProposal.patches.length > 0 &&
+    round === 1 &&
+    strategyOverride !== 'SCOPE_WORKLOAD_PLUS_PERMISSION_BOUNDARY'
+  ) {
+    const applied = applyUntrustedPatches(next, untrustedProposal);
+    if (applied) {
+      return {
+        candidate: next,
+        strategyUsed: untrustedProposal.strategyId ?? 'GEMINI_PROPOSED_PATCH',
+        appliedProposalRationale: untrustedProposal.rationale,
+      };
+    }
+  }
+
   // Warm cache hit, Safety-only refinement at round>=2, or Round 3+: Full Permission Boundary + Scoped Identity + Intermediate Remediation
   if (
     strategyOverride === 'SCOPE_WORKLOAD_PLUS_PERMISSION_BOUNDARY' ||
@@ -96,9 +151,9 @@ function synthesizeAwsRound(
   ) {
     for (const p of iam.principals) {
       if (p.isAdminTarget) continue;
+      const scopedStmts = buildConditionedStatementsFromContracts(p.id, next.workloadContracts);
 
-      if (p.isEntryPoint) {
-        const scopedStmts = buildConditionedStatementsFromContracts(p.id, next.workloadContracts);
+      if (p.isEntryPoint || scopedStmts.length > 0) {
         const boundaryPolicy: IAMPolicy = {
           id: `${p.id.replace(/[^a-z0-9-]/gi, '-')}-boundary`,
           Version: '2012-10-17',
@@ -140,7 +195,7 @@ function synthesizeAwsRound(
         ];
         p.permissionBoundary = boundaryPolicy;
       } else {
-        // Intermediate roles: strip escalation primitives while retaining non-escalating operations
+        // Intermediate roles without direct workload contracts: strip escalation primitives
         for (const pol of p.identityPolicies) {
           pol.Statement = pol.Statement.map((stmt) => {
             if (stmt.Effect === 'Deny') return stmt;
@@ -163,13 +218,15 @@ function synthesizeAwsRound(
   }
 
   // Round 2 (after Round 1 Liveness Counterexample):
-  // Restore workload-required actions with Condition keys on entry role, while leaving
-  // intermediate trust/AssumeRole edges or un-bounded actions to be checked by FormalVerifier.
+  // Restore workload-required actions with Condition keys on any principal needing them, while leaving
+  // intermediate trust/AssumeRole edges to be audited by FormalVerifier.
   if (hasLivenessCx) {
     for (const p of iam.principals) {
-      if (!p.isEntryPoint) continue;
+      if (p.isAdminTarget) continue;
       const scopedStmts = buildConditionedStatementsFromContracts(p.id, next.workloadContracts);
-      // Retain sts:AssumeRole if it existed in current policy so Verifier can detect secondary transitive hop if unsafe
+      if (!p.isEntryPoint && scopedStmts.length === 0) continue;
+
+      const acct = extractAccountId(p.arn);
       const existingAssume = p.identityPolicies.some((pol) =>
         pol.Statement.some((s) => {
           const acts = Array.isArray(s.Action) ? s.Action : [s.Action];
@@ -181,7 +238,7 @@ function synthesizeAwsRound(
           Sid: 'ResidualAssumeRoleNeedsBoundary',
           Effect: 'Allow',
           Action: 'sts:AssumeRole',
-          Resource: 'arn:aws:iam::123456789012:role/*',
+          Resource: `arn:aws:iam::${acct}:role/*`,
         });
       }
       p.identityPolicies = [
@@ -255,9 +312,23 @@ function synthesizeK8sRound(
     for (const wc of next.workloadContracts) {
       if (!wc.expectedAllowed || !wc.k8sRequest) continue;
       const roleName = `least-priv-role-${idx}`;
-      const subParts = wc.k8sRequest.subject.split(':');
-      const saNamespace = subParts[2] ?? wc.k8sRequest.namespace;
-      const saName = subParts[3] ?? 'ci-bot';
+      const rawSub = wc.k8sRequest.subject;
+      let subjectObj: { kind: 'ServiceAccount' | 'User' | 'Group'; name: string; namespace?: string; isEntryPoint: boolean };
+      if (rawSub.startsWith('system:serviceaccount:')) {
+        const subParts = rawSub.split(':');
+        subjectObj = {
+          kind: 'ServiceAccount',
+          name: subParts[3] ?? 'ci-bot',
+          namespace: subParts[2] ?? wc.k8sRequest.namespace,
+          isEntryPoint: true,
+        };
+      } else if (rawSub.startsWith('group:')) {
+        subjectObj = { kind: 'Group', name: rawSub.slice('group:'.length), isEntryPoint: true };
+      } else if (rawSub.startsWith('user:')) {
+        subjectObj = { kind: 'User', name: rawSub.slice('user:'.length), isEntryPoint: true };
+      } else {
+        subjectObj = { kind: 'ServiceAccount', name: rawSub, namespace: wc.k8sRequest.namespace, isEntryPoint: true };
+      }
 
       newRoles.push({
         kind: 'Role',
@@ -275,7 +346,7 @@ function synthesizeK8sRound(
         kind: 'RoleBinding',
         name: `least-priv-bind-${idx}`,
         namespace: wc.k8sRequest.namespace,
-        subjects: [{ kind: 'ServiceAccount', name: saName, namespace: saNamespace, isEntryPoint: true }],
+        subjects: [subjectObj],
         roleRef: { kind: 'Role', name: roleName },
       });
       idx++;

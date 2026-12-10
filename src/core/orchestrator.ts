@@ -461,7 +461,43 @@ export class SentinelOrchestrator {
               continue;
             }
 
-            // Timeout or 429 rate-limit -> bounded exponential backoff retry
+            // Timeout or 429 rate-limit -> track failure threshold + bounded exponential backoff retry
+            const nextState = ctx.breaker.recordFailure();
+            if (nextState === 'OPEN') {
+              await this.emitSpan(
+                ctx.spans,
+                ctx.runId,
+                round,
+                'CircuitBreaker',
+                'BLOCKED',
+                synthStart,
+                `Circuit Breaker tripped OPEN after ${attempt} consecutive ${ctx.chaos.faultMode} failures in PolicySynthesizer.`,
+                { chaosMode: ctx.chaos.faultMode, attempt },
+                { circuitBreakerState: 'OPEN' },
+                ctx.onSpan
+              );
+              const failedResult: RunResult = {
+                runId: ctx.runId,
+                scenarioId: ctx.originalBundle.id,
+                scenarioName: ctx.originalBundle.name,
+                status: 'FAILED',
+                providerMode: proposer.mode,
+                cegarRounds: round,
+                cacheHit,
+                circuitBreakerState: 'OPEN',
+                totalDurationMs: Number((performance.now() - ctx.runStartMs).toFixed(3)),
+                originalBundle: ctx.originalBundle,
+                finalBundle: currentBundle,
+                roundSnapshots: ctx.roundSnapshots,
+                counterexamples: ctx.counterexamples,
+                guardrailEvents: ctx.guardrailEvents,
+                spans: ctx.spans,
+                diffLines: computePolicyDiff(ctx.originalBundle, currentBundle),
+              };
+              await this.store.saveRun(failedResult);
+              return failedResult;
+            }
+
             const backoffMs = await ctx.breaker.waitBackoff(attempt);
             await this.emitSpan(
               ctx.spans,

@@ -35,3 +35,13 @@
 - **Preset 5 (UNSAT Core)**: Tripped `CIRCUIT BREAKER OPEN — UNSAT` (4 rounds) and displayed Minimal Conflict Set (`wc-unsat-attach ↔ ATTACH_ROLE_POLICY`).
 - **Chaos Injection (`Crash & WAL Resume`)**: Logged `FAILED` WAL checkpoint `chk_mxhjsk6z_905tni` at `FormalVerifier` and `RESUMED` span without restarting DAG; converged to `VERIFIED` (`0 Attack Paths`, `45.9 ms`).
 - **Custom Policy Input & Trace Export**: Inline JSON editor toggled cleanly; `Export Trace JSON` downloaded `62.1 kB` JSON cleanly.
+
+---
+
+## Phase 4 Cycle 1 Gate (`checkpoint-cycle-1` -> Cycle 1 Mutation)
+- **CHECK 1 (Code, Tests & Disclosures)**: **PASS** — `eslint` (0 errors), `tsc --noEmit` (0 errors), `vite build` (0 errors), `vitest run` (**9/9 files, 32/32 tests passed**, including 5 new Cycle 1 regression tests).
+- **CHECK 2 (Clean-Room Simulation)**: **PASS** — Full archive copy installed (`npm ci --offline --cache /tmp/npm-cache`), linted, built, and passed **32/32 tests** in `.cleanroom-verify`, then cleaned up.
+- **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`0` console errors, `visited_origins: http://127.0.0.1:8787`):
+  - Verified `Over-Privileged Lambda Pivot` (2-round CEGAR `R0 -> R1 (Sec) -> R2 ✓`, `1 → 0`, `100% (2/2)`).
+  - Verified `Compromised CI/CD Runner` cold 3-round CEGAR (`R0 -> R1 -> R2 -> R3 ✓`) after clearing cache.
+  - Verified malformed nested K8s bundle (`k8s.roles: [null]`) caught cleanly by `InputGuardrail` (`BLOCKED` span + `Guardrail Triggered (1)` `[SCHEMA_VIOLATION]`, zero crashes).

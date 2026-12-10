@@ -7,3 +7,11 @@
 ### Lesson #1 — Constitution & Upstream Verification Discipline (Seed)
 - **Origin**: Milestone 1 Setup & Adversarial Tournament Analysis.
 - **Rule**: Write acceptance tests upstream before implementing core orchestration or evaluators, and never let the Policy Synthesizer share mutable evaluator state with the Formal Verifier; the Verifier must act as an independent formal oracle so CEGAR rounds and UNSAT proofs remain mathematically honest.
+
+### Lesson #2 — Complete Nested Schema Validation & Linear-Time Globbing at the Untrusted Boundary
+- **Origin**: Phase 4 Cycle 1 Independent Adversarial Judge Audit (`G3` critique).
+- **Rule**: Never validate only top-level array presence on untrusted policy bundles (e.g., `k8s.roles`, `iam.scps`, `workloadContracts`); validate every nested item schema and replace backtracking `new RegExp` glob matchers with linear-time two-pointer glob matching (`O(N*M)`) to guarantee ReDoS immunity and zero downstream `TypeError` crashes.
+
+### Lesson #3 — Untrusted LLM Proposals Must Actually Enter the Verifier Loop & Failure Thresholds Must Trip Open
+- **Origin**: Phase 4 Cycle 1 Independent Adversarial Judge Audit (`G1` critique).
+- **Rule**: Whenever an optional LLM proposer returns a schema-valid patch, materialize that patch onto the candidate AST so the Formal Verifier genuinely audits it (producing real Safety/Liveness counterexamples on bad proposals); similarly, always wire `CircuitBreaker.recordFailure()` inside retry loops so persistent faults trip `OPEN` cleanly instead of retrying indefinitely.

@@ -35,3 +35,9 @@
   - Upgraded to precision AWS IAM Access Analyzer / Datadog-inspired slate styling (`tabular-nums`, crisp `1px` borders, semantic green/amber/red reserved strictly for security/liveness states, widened SVG nodes `136px`).
   - Re-verified `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test` (27/27 passing) with `0` console errors.
 - **Next**: Begin Phase 4 Self-Evolutionary Feedback Loop (Cycle 1 Independent Hostile Audit).
+
+## Evolution Cycle 1 — Generalization, Guardrail Hardening, Linear Glob & Breaker Wiring
+- **Timestamp**: 2026-12-10
+- **Audit Findings Addressed**: Materialized `LiveGeminiProposer` patches onto candidate policy AST; eliminated hardcoded `123456789012` account ARNs & `ServiceAccount`-only K8s synthesis; added full nested schema validation for `k8s.roles/bindings`, `iam.scps/resourcePolicies/boundaries/trusts`, and `workloadContracts`; replaced backtracking `RegExp` in `wildcardMatch` with linear-time globbing; wired `CircuitBreaker.recordFailure()`.
+- **Verification**: 32/32 tests, clean-room Check 2, and live browser Check 3 passed (`0` console errors). Appended Lessons #2 & #3 to `PLAYBOOK.md`.
+- **Next**: Phase 4 Cycle 2 Independent Hostile Audit.
