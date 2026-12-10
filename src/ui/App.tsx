@@ -2,6 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Play, KeyRound, Database, Trash2, Zap, FileCode2, Shield } from 'lucide-react';
 import { findAttackPaths } from '../core/attackGraph';
 import { validateAndSanitizeBundle } from '../core/guardrails';
+import {
+  parseCustomPolicyInput,
+  SAMPLE_RAW_AWS_IAM_JSON,
+  SAMPLE_RAW_K8S_RBAC_YAML,
+  type DetectedCustomFormat,
+} from '../core/rawPolicyParser';
 import { getScenarioById, listScenarioMeta } from '../core/scenarios';
 import { evaluateWorkloadContracts } from '../core/verifier';
 import type {
@@ -50,37 +56,46 @@ export const App: React.FC = () => {
   const [patterns, setPatterns] = useState<EpisodicPattern[]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Instant above-the-fold Round 0 attack-graph baseline + live schema preview
-  const customPreview = useMemo<{ snapshots: RoundSnapshot[]; hint: string | null }>(() => {
+  // Instant above-the-fold Round 0 attack-graph baseline + live raw IAM JSON / K8s YAML preview
+  const customPreview = useMemo<{
+    snapshots: RoundSnapshot[];
+    hint: string | null;
+    detectedFormat: DetectedCustomFormat | null;
+  }>(() => {
     if (workspaceTab !== 'custom') {
-      return { snapshots: [], hint: null };
+      return { snapshots: [], hint: null, detectedFormat: null };
     }
-    try {
-      const parsed = JSON.parse(customJsonText) as unknown;
-      const guard = validateAndSanitizeBundle(parsed);
-      if (!guard.ok || !guard.sanitized) {
-        return { snapshots: [], hint: `Schema Preview: ${guard.errors[0] ?? 'Invalid bundle schema.'}` };
-      }
-      const graphAnalysis = findAttackPaths(guard.sanitized);
-      const workloadResults = evaluateWorkloadContracts(guard.sanitized);
-      return {
-        snapshots: [
-          {
-            round: 0,
-            stageLabel: `Custom Baseline (Pre-Remediation) — ${graphAnalysis.paths.length} Attack Path(s) Exposed`,
-            bundle: guard.sanitized,
-            graphAnalysis,
-            workloadResults,
-          },
-        ],
-        hint: null,
-      };
-    } catch (err) {
+    const parsed = parseCustomPolicyInput(customJsonText);
+    if (!parsed.ok || !parsed.bundle) {
       return {
         snapshots: [],
-        hint: `JSON Syntax Preview: ${err instanceof Error ? err.message : 'Invalid JSON.'}`,
+        hint: `Input Preview: ${parsed.error ?? 'Invalid policy input.'}`,
+        detectedFormat: null,
       };
     }
+    const guard = validateAndSanitizeBundle(parsed.bundle);
+    if (!guard.ok || !guard.sanitized) {
+      return {
+        snapshots: [],
+        hint: `Schema Preview: ${guard.errors[0] ?? 'Invalid bundle schema.'}`,
+        detectedFormat: parsed.detectedFormat ?? null,
+      };
+    }
+    const graphAnalysis = findAttackPaths(guard.sanitized);
+    const workloadResults = evaluateWorkloadContracts(guard.sanitized);
+    return {
+      snapshots: [
+        {
+          round: 0,
+          stageLabel: `Custom Baseline (${parsed.detectedFormat === 'RAW_K8S_RBAC_YAML' ? 'Raw K8s YAML' : parsed.detectedFormat === 'RAW_AWS_IAM_JSON' ? 'Raw AWS IAM JSON' : 'Bundle JSON'}) — ${graphAnalysis.paths.length} Attack Path(s) Exposed`,
+          bundle: guard.sanitized,
+          graphAnalysis,
+          workloadResults,
+        },
+      ],
+      hint: null,
+      detectedFormat: parsed.detectedFormat ?? null,
+    };
   }, [workspaceTab, customJsonText]);
 
   const baselineSnapshot = useMemo<RoundSnapshot[]>(() => {
@@ -152,11 +167,18 @@ export const App: React.FC = () => {
 
   const handleRunCustom = async () => {
     setCustomError(null);
+    const parsed = parseCustomPolicyInput(customJsonText);
+    if (parsed.ok && parsed.bundle) {
+      await executeScenario('custom', parsed.bundle);
+      return;
+    }
+    // If valid JSON syntax was pasted with malformed schema fields, pass raw JSON to InputGuardrail so guardrail blocking is logged cleanly
     try {
-      const parsed = JSON.parse(customJsonText) as unknown;
-      await executeScenario('custom', parsed);
-    } catch (err) {
-      setCustomError(err instanceof Error ? err.message : 'Invalid JSON payload.');
+      const rawJson = JSON.parse(customJsonText) as unknown;
+      await executeScenario('custom', rawJson);
+      return;
+    } catch {
+      setCustomError(parsed.error ?? 'Invalid JSON or Kubernetes RBAC YAML payload.');
     }
   };
 
@@ -270,8 +292,46 @@ export const App: React.FC = () => {
         ) : (
           <div className="custom-panel">
             <div className="custom-panel-head">
-              <span className="chaos-label">Custom Policy Bundle (AWS IAM or K8s RBAC JSON):</span>
+              <div className="header-actions">
+                <span className="chaos-label">Paste Raw AWS IAM JSON, Kubernetes RBAC YAML, or SentinelDAG JSON:</span>
+                {customPreview.detectedFormat && (
+                  <span className="badge badge-cyan">
+                    Detected:{' '}
+                    {customPreview.detectedFormat === 'RAW_AWS_IAM_JSON'
+                      ? 'Raw AWS IAM JSON'
+                      : customPreview.detectedFormat === 'RAW_K8S_RBAC_YAML'
+                        ? 'Raw K8s RBAC YAML'
+                        : 'PolicyBundle JSON'}
+                  </span>
+                )}
+              </div>
               <div className="cta-group">
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={running}
+                  onClick={() => {
+                    setCustomJsonText(SAMPLE_RAW_AWS_IAM_JSON);
+                    setRunResult(null);
+                    setLiveSpans([]);
+                    setCustomError(null);
+                  }}
+                >
+                  Raw AWS IAM JSON
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={running}
+                  onClick={() => {
+                    setCustomJsonText(SAMPLE_RAW_K8S_RBAC_YAML);
+                    setRunResult(null);
+                    setLiveSpans([]);
+                    setCustomError(null);
+                  }}
+                >
+                  Raw K8s RBAC YAML
+                </button>
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
@@ -295,7 +355,7 @@ export const App: React.FC = () => {
             </div>
             <textarea
               className="code-textarea"
-              aria-label="Custom Policy JSON Input"
+              aria-label="Custom Policy JSON or YAML Input"
               value={customJsonText}
               onChange={(e) => {
                 setCustomJsonText(e.target.value);
@@ -303,7 +363,7 @@ export const App: React.FC = () => {
                 setLiveSpans([]);
                 setCustomError(null);
               }}
-              rows={7}
+              rows={8}
             />
             {(customError || customPreview.hint) && (
               <div className="callout callout-crimson">{customError ?? customPreview.hint}</div>

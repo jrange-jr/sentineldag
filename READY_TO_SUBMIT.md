@@ -77,7 +77,8 @@ All metrics below come directly from `BENCHMARK_RESULTS.md` executed on Node `v2
 - **66.7% CEGAR Round Reduction via Episodic Memory**: Cold AWS CI/CD run converged in **3** rounds (`8.441 ms` mean); structurally similar Tenant Beta run hit Episodic Pattern Cache and converged in **1** round (`2.218 ms` mean).
 - **100% Chaos Fault Recovery (20/20 trials)**: 5/5 recovery across `timeout`, `malformed_schema`, `rate_limit_429`, and `mid_run_crash` (WAL checkpoint resumption).
 - **100% Adversarial Guardrail Immunity (21/21 trials)**: Caught, redacted, or blocked 21/21 prompt-injection, malformed-schema, depth-limit, and malicious-LLM-proposal attacks.
-- **Automated Verification Suite**: `11/11` test files (`42/42` tests passing, 0 skipped), 0 ESLint errors, 0 strict TypeScript errors, 0 browser console errors.
+- **Automated Verification Suite**: `12/12` test files (`47/47` tests passing, 0 skipped), 0 ESLint errors, 0 strict TypeScript errors, 0 browser console errors.
+- **Arbitrary Custom Policy Support**: Paste SentinelDAG bundles, raw AWS IAM JSON `PolicyDocument`s, or multi-document Kubernetes RBAC YAML directly into the **Custom Policy Input** tab, then copy the result via **Copy Patched Policy Diff**.
 
 ### Mandatory Third-Party & AI Tool Disclosures
 - **Open-Source Runtime & Packages**: Node.js (`>=22`, MIT), React (`^18.3.1`, MIT), React DOM (`^18.3.1`, MIT), Lucide React (`^0.468.0`, ISC), TypeScript (`^5.7.2`, Apache-2.0), Vite (`^6.0.6`, MIT), `@vitejs/plugin-react` (`^4.3.4`, MIT), Vitest (`^2.1.8`, MIT), tsx (`^4.19.2`, MIT), ESLint (`^9.17.0`, MIT), `typescript-eslint` (`^8.18.1`, MIT).

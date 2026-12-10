@@ -64,3 +64,15 @@
 - **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`0` console errors, `0` failed requests, `visited_origins: http://127.0.0.1:8787`):
   - Verified live convergence on Preset 1 and `Over-Privileged Lambda Pivot`.
   - Verified live inline `JSON Syntax Preview:` diagnostic on `{invalid` input and clean reset via `Load Selected Preset`.
+
+---
+
+## Final Polish & Generalization Patch Gate (`checkpoint-cycle-4` -> Post-Patch Final)
+- **CHECK 1 (Code, Tests & Disclosures)**: **PASS** — `eslint` (0 errors), `tsc --noEmit` (0 errors), `vite build` (0 errors), `ZERO_STUBS_OR_SKIPS`, `vitest run` (**12/12 files, 47/47 tests passed**, including 5 new `tests/rawPolicyParser.test.ts` tests), `npm run bench` (100% convergence across 6 scenarios, 66.7% round reduction, 100% chaos recovery, 21/21 guardrail blocks).
+- **CHECK 2 (Clean-Room Simulation)**: **PASS** — Full archive copy installed (`npm ci --offline --cache /tmp/npm-cache`), linted, built, and passed **47/47 tests** in `.cleanroom-verify`, then cleaned up.
+- **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`0` console errors, `0 / 17` failed requests, `visited_origins: http://127.0.0.1:8787`):
+  - Verified zero header overlap between `DAG State-Graph & Trace Inspector` title, `data-testid="trace-status-pill"` (`Verified`), and `Trace JSON` button (`6px` gap, `overlap_*=false` at both `1440x900` and `1100x850`).
+  - Verified `Raw AWS IAM JSON` sample (`Detected: Raw AWS IAM JSON`, `2 → 0` attack paths, `FORMALLY VERIFIED`, `100% (2/2)`).
+  - Verified `Raw K8s RBAC YAML` sample (`Detected: Raw K8s RBAC YAML`, `3 → 0` attack paths, `FORMALLY VERIFIED`, `100% (1/1)`).
+  - Verified 1-click `Copy Patched Policy Diff` updated cleanly to `Copied!`.
+- **Post-Patch Independent Hostile Judge Score**: **6/6 Binary Gates YES** (`G1`–`G6`), **9.48 / 10.0** weighted (`9.5` Depth, `9.4` Innovation, `9.5` Utility, `9.5` Demo Clarity).

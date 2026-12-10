@@ -31,3 +31,7 @@
 ### Lesson #7 — Browser Storage & Static SPA Rewrite Resilience for Incognito Judges
 - **Origin**: Phase 4 Cycle 3 Independent Adversarial Judge Audit (`runtimeBridge.ts`, `indexedDbStore.ts`, `vercel.json`).
 - **Rule**: Wrap `IndexedDB` behind a transparent fallback adapter (`ResilientPersistenceStore` -> `InMemoryStore`) so strict Incognito/sandboxed browsers never crash on `SecurityError`, and verify `content-type: application/json` when probing `/api/health` so static SPA fallback rewrites (`200 text/html`) degrade smoothly without JSON parse exceptions.
+
+### Lesson #8 — Arbitrary Raw Policy Ingestion & Flex-Wrapped Pane Headers
+- **Origin**: Final Polish & Generalization Patch + Post-Patch Hostile Judge Audit.
+- **Rule**: Keep custom policy paste ergonomic by supporting raw AWS IAM JSON `PolicyDocument` and multi-document Kubernetes RBAC YAML directly via a schema-verified zero-dependency adapter (`src/core/rawPolicyParser.ts`, guarding every dynamic rule key), and always wrap `.pane-header` / `.header-actions` with explicit `flex-wrap: wrap` + `gap` so inline status pills (`Thinking...`, `Verified`) never collide with action buttons at any viewport width.

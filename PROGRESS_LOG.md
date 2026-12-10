@@ -59,3 +59,11 @@
 - **Completed**:
   - Final Independent Hostile Judge confirmation audit scored **6/6 Binary Gates YES** (`G1`–`G6`) and **9.43 / 10.0** weighted overall (`9.5` Depth, `9.4` Innovation, `9.3` Utility, `9.5` Demo Clarity).
   - Created `READY_TO_SUBMIT.md` with Zero-Disqualification Pre-Flight Checklist (including Public Repo check & mandatory Incognito/CORS Verification Gate), Click-by-Click $0.00 Zero-Sleep Deploy Guide (Vercel Hobby Free + GitHub Pages), Ready-to-Paste Devpost Submission Text with verbatim `BENCHMARK_RESULTS.md` metrics & `THIRD_PARTY_DISCLOSURES.md`, and Timed 3-Minute Technical Walkthrough Video Script.
+
+## Final Polish & Generalization Patch — Raw IAM JSON / K8s YAML Parser, Copy Diff & Inline Status Pill
+- **Timestamp**: 2026-12-10
+- **Completed**:
+  - Added `src/core/rawPolicyParser.ts` + `tests/rawPolicyParser.test.ts` (5/5 tests) supporting raw AWS IAM JSON and multi-doc K8s RBAC YAML paste with auto-inferred benign workload preservation.
+  - Added live inline status pill (`Thinking...` / `Verified` / `UNSAT` / `Halted` / `Idle`) to `DagTraceInspector` with flex-wrap non-overlapping header geometry verified at `1440×900` and `1100×850`.
+  - Added 1-click `Copy Patched Policy Diff` button with clipboard + fallback copy and `Copied!` confirmation in `PolicyDiffProof`.
+  - Passed Check 1 (`47/47` tests, 0 lint/type errors), Check 2 (clean-room `.cleanroom-verify` `47/47`), Check 3 (live browser `0` console errors), and Post-Patch Independent Hostile Judge audit (**6/6 YES**, **9.48 / 10.0**).

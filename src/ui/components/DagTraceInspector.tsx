@@ -62,6 +62,26 @@ export const DagTraceInspector: React.FC<DagTraceInspectorProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const statusLabel = running
+    ? 'Thinking...'
+    : runResult?.status === 'VERIFIED'
+      ? 'Verified'
+      : runResult?.status === 'UNSAT_ESCALATED'
+        ? 'UNSAT'
+        : runResult?.status === 'FAILED'
+          ? 'Halted'
+          : runResult?.status === 'CRASHED_CHECKPOINT_SAVED'
+            ? 'Paused'
+            : 'Idle';
+
+  const statusBadgeClass = running
+    ? 'badge-amber'
+    : runResult?.status === 'VERIFIED'
+      ? 'badge-emerald'
+      : runResult?.status === 'UNSAT_ESCALATED' || runResult?.status === 'FAILED'
+        ? 'badge-crimson'
+        : 'badge-muted';
+
   return (
     <section className="pane" aria-label="Execution Trace Inspector">
       <div className="pane-header">
@@ -70,6 +90,9 @@ export const DagTraceInspector: React.FC<DagTraceInspectorProps> = ({
           <span>DAG State-Graph &amp; Trace Inspector</span>
         </div>
         <div className="header-actions">
+          <span className={`badge ${statusBadgeClass}`} data-testid="trace-status-pill">
+            {statusLabel}
+          </span>
           {runResult && (
             <button type="button" className="btn-secondary btn-sm" onClick={handleExportTrace}>
               <Download size={13} />
