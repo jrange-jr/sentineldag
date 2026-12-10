@@ -76,3 +76,13 @@
   - Verified `Raw K8s RBAC YAML` sample (`Detected: Raw K8s RBAC YAML`, `3 → 0` attack paths, `FORMALLY VERIFIED`, `100% (1/1)`).
   - Verified 1-click `Copy Patched Policy Diff` updated cleanly to `Copied!`.
 - **Post-Patch Independent Hostile Judge Score**: **6/6 Binary Gates YES** (`G1`–`G6`), **9.48 / 10.0** weighted (`9.5` Depth, `9.4` Innovation, `9.5` Utility, `9.5` Demo Clarity).
+
+---
+
+## Claude Opus 5.5 Audit & Portable Proof Evolution Gate (`checkpoint-pre-claude` -> `2db7786`)
+- **CHECK 1 (Code, Tests & Disclosures)**: **PASS** — `ZERO_STUBS_OR_SKIPS`, `eslint` (`0` errors), `tsc --noEmit` (`0` errors), `vite build` (`0` errors; `dist/index.html` `0.45 kB`, `dist/assets/index-*.js` `283.89 kB` / `83.91 kB` gzip), `vitest run` (**14/14 files, 58/58 tests passed**, `0` skipped, including `tests/claudeAuditRegression.test.ts` `5/5` and `tests/claudeEvolutionProof.test.ts` `6/6`), `npm run bench` (100% convergence across 6 scenarios, `1.369 ms`–`8.17 ms` mean, `66.7%` round reduction, `100%` chaos recovery, `21/21` guardrail blocks).
+- **CHECK 2 (Clean-Room Simulation)**: **PASS** — Full `git archive HEAD` copy installed (`npm ci --offline --cache /tmp/npm-cache`, `added 216 packages`, `0 vulnerabilities`), `eslint`, `tsc --noEmit`, `vite build`, and `vitest run` (**14/14 files, 58/58 tests passed**) in `.cleanroom-verify`, then cleaned up.
+- **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`visited_origins: http://127.0.0.1:8787`, `blocked_origins: none`, `0` console errors, `0` failed network requests):
+  - Verified Preset 1 cold run (`FORMALLY VERIFIED`, `1 → 0`, `100% (3/3)`, `3` rounds, CLI `npm run verify-proof -- sentineldag-proof-run_mxhy3e5s_ay0krq.json`).
+  - Verified **Re-Verify Proof** (`INDEPENDENTLY RE-VERIFIED`, all 6/6 checks green on Preset 1 IAM, Preset 2 Cache Hit, and Preset 3 K8s RBAC) and **Tamper Test** (`PROOF REJECTED`, catching both `SHA-256 recomputed` and `Safety: 0 attack paths` on IAM + K8s).
+  - Verified Preset 5 (`CIRCUIT BREAKER OPEN — UNSAT`, `wc-unsat-attach ↔ ATTACH_ROLE_POLICY`), `Copy Patched Policy Diff` (`Copied!`), and responsive layout at `1100x850` and `390x844` (0 horizontal CTA overflows, 0 header overlap).

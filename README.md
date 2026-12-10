@@ -38,7 +38,10 @@ npm run lint && npm run typecheck && npm run build
 # 4. Run reproducible benchmark harness (regenerates BENCHMARK_RESULTS.md)
 npm run bench
 
-# 5. Start the production Node + SQLite/WAL server (serves API + built UI on http://127.0.0.1:8787)
+# 5. Independently verify an exported portable proof certificate offline
+npm run verify-proof -- sentineldag-proof-<runId>.json
+
+# 6. Start the production Node + SQLite/WAL server (serves API + built UI on http://127.0.0.1:8787)
 npm run start
 ```
 
@@ -71,3 +74,4 @@ All metrics below are directly measured by `npm run bench` on Node `v24.19.0` (`
 - System design, Mermaid DAG diagram, and failure-mode matrix: [ARCHITECTURE.md](./ARCHITECTURE.md)
 - Open-source license: [LICENSE](./LICENSE) (MIT)
 - Complete third-party library, API, model, and AI tool disclosures: [THIRD_PARTY_DISCLOSURES.md](./THIRD_PARTY_DISCLOSURES.md)
+- **AI Coding Tools Disclosed**: Built with **Google Antigravity** (**Gemini 4 Neon** & **Gemini 4 Hydrogen**) and **Claude Opus 5.5** (final hostile audit, regression fixes, and independently re-verifiable portable proof certificates + offline CLI verifier).

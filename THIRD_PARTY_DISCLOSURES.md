@@ -23,3 +23,4 @@ Exact dependencies declared in `package.json`:
 
 ## 4. AI Coding & Orchestration Tools Used During Development
 - **Google Antigravity** (Orchestrator with **Gemini 4 Neon** for architectural planning/audits and **Gemini 4 Hydrogen** for execution/testing): Used to design, implement, test, benchmark, and audit SentinelDAG within the active hackathon build window.
+- **Claude Opus 5.5**: Used for the final hostile audit, mobile/static-host/clipboard regression fixes (`tests/claudeAuditRegression.test.ts`), and the independently re-verifiable portable proof certificates & offline CLI verifier (`src/core/proofVerifier.ts`, `scripts/verifyProof.ts`, `tests/claudeEvolutionProof.test.ts`).

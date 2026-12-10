@@ -73,18 +73,19 @@ Cloud privilege-escalation breaches rarely come from a single obvious permission
 
 ### Verified Honest Benchmarks (Directly Measured via `npm run bench`)
 All metrics below come directly from `BENCHMARK_RESULTS.md` executed on Node `v24.19.0` (`darwin/arm64`) with zero fabricated numbers:
-- **100% Expected Outcome & Convergence Rate** across 60 measured iterations (10 iterations × 6 stress-test scenarios: `aws-cicd-escalation`, `similar-tenant-cache-hit`, `k8s-rbac-escalation`, `prompt-injection-audit`, `unsat-conflict-core`, `aws-lambda-pivot`), neutralizing multi-hop attack paths to **0** with **100% workload liveness** on every satisfiable bundle (`1.386 ms` – `8.441 ms` mean end-to-end orchestration latency).
-- **66.7% CEGAR Round Reduction via Episodic Memory**: Cold AWS CI/CD run converged in **3** rounds (`8.441 ms` mean); structurally similar Tenant Beta run hit Episodic Pattern Cache and converged in **1** round (`2.218 ms` mean).
+- **100% Expected Outcome & Convergence Rate** across 60 measured iterations (10 iterations × 6 stress-test scenarios: `aws-cicd-escalation`, `similar-tenant-cache-hit`, `k8s-rbac-escalation`, `prompt-injection-audit`, `unsat-conflict-core`, `aws-lambda-pivot`), neutralizing multi-hop attack paths to **0** with **100% workload liveness** on every satisfiable bundle (`1.369 ms` – `8.17 ms` mean end-to-end orchestration latency).
+- **66.7% CEGAR Round Reduction via Episodic Memory**: Cold AWS CI/CD run converged in **3** rounds (`8.17 ms` mean); structurally similar Tenant Beta run hit Episodic Pattern Cache and converged in **1** round (`1.969 ms` mean).
 - **100% Chaos Fault Recovery (20/20 trials)**: 5/5 recovery across `timeout`, `malformed_schema`, `rate_limit_429`, and `mid_run_crash` (WAL checkpoint resumption).
 - **100% Adversarial Guardrail Immunity (21/21 trials)**: Caught, redacted, or blocked 21/21 prompt-injection, malformed-schema, depth-limit, and malicious-LLM-proposal attacks.
-- **Automated Verification Suite**: `12/12` test files (`47/47` tests passing, 0 skipped), 0 ESLint errors, 0 strict TypeScript errors, 0 browser console errors.
+- **Automated Verification Suite**: `14/14` test files (`58/58` tests passing, 0 skipped), 0 ESLint errors, 0 strict TypeScript errors, 0 browser console errors.
+- **Independently Re-Verifiable Portable Proofs**: Every `VERIFIED` run exports a self-contained `sentineldag-portable-proof/v1` JSON certificate with 1-click UI **Re-Verify Proof** / **Tamper Test** and an offline CLI (`npm run verify-proof -- sentineldag-proof-<runId>.json`).
 - **Arbitrary Custom Policy Support**: Paste SentinelDAG bundles, raw AWS IAM JSON `PolicyDocument`s, or multi-document Kubernetes RBAC YAML directly into the **Custom Policy Input** tab, then copy the result via **Copy Patched Policy Diff**.
 
 ### Mandatory Third-Party & AI Tool Disclosures
 - **Open-Source Runtime & Packages**: Node.js (`>=22`, MIT), React (`^18.3.1`, MIT), React DOM (`^18.3.1`, MIT), Lucide React (`^0.468.0`, ISC), TypeScript (`^5.7.2`, Apache-2.0), Vite (`^6.0.6`, MIT), `@vitejs/plugin-react` (`^4.3.4`, MIT), Vitest (`^2.1.8`, MIT), tsx (`^4.19.2`, MIT), ESLint (`^9.17.0`, MIT), `typescript-eslint` (`^8.18.1`, MIT).
 - **Optional External API**: Google Gemini API (`gemini-2.5-flash` via BYOK only; default mode runs 100% offline/locally with zero API keys).
 - **Domain References**: AWS IAM policy evaluation semantics & privilege-escalation patterns (inspired by public AWS IAM docs and Rhino Security Labs research) and Kubernetes RBAC authorization rules—all implemented originally from scratch in TypeScript for this hackathon.
-- **AI Coding Tools**: Built with **Google Antigravity** (Orchestrator using **Gemini 4 Neon** for planning/audits and **Gemini 4 Hydrogen** for execution/testing).
+- **AI Coding Tools**: Built with **Google Antigravity** (Orchestrator using **Gemini 4 Neon** for planning/audits and **Gemini 4 Hydrogen** for execution/testing) and **Claude Opus 5.5** (final hostile audit, regression fixes, and independently re-verifiable portable proof certificates + offline CLI verifier).
 
 ---
 
@@ -114,4 +115,4 @@ All metrics below come directly from `BENCHMARK_RESULTS.md` executed on Node `v2
 
 ### `2:35 – 3:00` | Custom Policy Input, Dual-Mode Honesty & Wrap-Up
 - **On Screen**: Click **Chaos: Off**, click **Custom Policy Input** briefly to show the live JSON editor & inline baseline preview, and click **BYOK Gemini** modal briefly before closing.
-- **Say**: *"Judges can paste any custom AWS or K8s bundle directly here, inspect live trace exports, or optionally test Gemini 2.5 Flash via BYOK—strictly gated as an untrusted proposer behind our Formal Verifier. Built with 42 automated tests, full benchmarks, and $0 zero-sleep deployment. Thank you!"*
+- **Say**: *"Judges can paste any custom AWS or K8s bundle directly here, inspect live trace exports, or optionally test Gemini 2.5 Flash via BYOK—strictly gated as an untrusted proposer behind our Formal Verifier. Built with 58 automated tests, full benchmarks, and $0 zero-sleep deployment. Thank you!"*
