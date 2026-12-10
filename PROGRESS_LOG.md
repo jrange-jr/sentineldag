@@ -20,3 +20,10 @@
   - Added `vercel.json` + `.github/workflows/deploy.yml` for $0 zero-sleep hosting.
   - Generated live measured `BENCHMARK_RESULTS.md` (`npm run bench`: 100% convergence/outcome across all 6 scenarios, 66.7% episodic round reduction, 100% chaos recovery, 21/21 adversarial guardrail blocks).
 - **Next**: Execute Phase 3 Mandatory Triple-Check Verification Gate (Checks 1, 2, and 3) and record raw evidence in `VERIFICATION_REPORT.md`.
+
+## Checkpoint 2 — Baseline Phase 3 Triple-Check Verification Passed
+- **Timestamp**: 2026-12-10
+- **Completed**:
+  - Passed Check 1 (0 stubs/skips, lint/typecheck/build/27 tests green), Check 2 (clean-room `git archive` install/build/bench/27 tests green), and Check 3 (live browser audit on `http://127.0.0.1:8787` with 0 console errors, all presets + Chaos WAL resume + Governance + Telemetry verified).
+  - Recorded raw evidence in `VERIFICATION_REPORT.md`.
+- **Next**: Execute Phase 4 Self-Evolutionary Feedback Loop (3 independent Adversarial Judge audits + high-leverage mutations + regression tests + triple-check gates + `PLAYBOOK.md` lessons).
