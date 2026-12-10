@@ -52,9 +52,9 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
     });
   };
   const svgHeight = Math.max(260, Math.max(entryNodes.length, midNodes.length, targetNodes.length) * 68);
-  placeColumn(entryNodes, 82, svgHeight);
-  placeColumn(midNodes, 250, svgHeight);
-  placeColumn(targetNodes, 428, svgHeight);
+  placeColumn(entryNodes, 76, svgHeight);
+  placeColumn(midNodes, 280, svgHeight);
+  placeColumn(targetNodes, 484, svgHeight);
 
   const isVerifiedRound = graphAnalysis.paths.length === 0 && workloadResults.every((w) => w.passed);
 
@@ -63,15 +63,17 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
       <div className="pane-header">
         <div className="pane-title">
           {isVerifiedRound ? (
-            <ShieldCheck size={16} className="text-emerald" />
+            <ShieldCheck size={16} className="text-emerald shrink-0" />
           ) : (
-            <ShieldAlert size={16} className="text-crimson" />
+            <ShieldAlert size={16} className="text-crimson shrink-0" />
           )}
           <span>Attack-Path &amp; Workload Graph</span>
         </div>
-        <span className={`badge ${isVerifiedRound ? 'badge-emerald' : 'badge-crimson'}`}>
-          {graphAnalysis.paths.length} Attack Path{graphAnalysis.paths.length === 1 ? '' : 's'}
-        </span>
+        <div className="header-actions">
+          <span className={`badge ${isVerifiedRound ? 'badge-emerald' : 'badge-crimson'}`}>
+            {graphAnalysis.paths.length} Attack Path{graphAnalysis.paths.length === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
 
       <div className="round-scrubber" role="tablist" aria-label="CEGAR Rounds">
@@ -99,7 +101,7 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
       </div>
 
       <div className="svg-frame">
-        <svg viewBox={`0 0 510 ${svgHeight}`} className="graph-svg" role="img" aria-label="Privilege escalation graph">
+        <svg viewBox={`0 0 560 ${svgHeight}`} className="graph-svg" role="img" aria-label="Privilege escalation graph">
           <defs>
             <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
@@ -117,21 +119,21 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
             const to = coords.get(edge.to);
             if (!from || !to) return null;
             const midX = (from.x + to.x) / 2;
-            const midY = (from.y + to.y) / 2 - 10;
+            const midY = (from.y + to.y) / 2 - 9;
             return (
               <g key={edge.id}>
                 <line
-                  x1={from.x + 56}
+                  x1={from.x + 68}
                   y1={from.y}
-                  x2={to.x - 58}
+                  x2={to.x - 70}
                   y2={to.y}
                   stroke="#ef4444"
-                  strokeWidth={2.2}
+                  strokeWidth={2}
                   strokeDasharray="6 3"
                   markerEnd="url(#arrow-red)"
                 />
                 <text x={midX} y={midY} textAnchor="middle" className="edge-label edge-label-red">
-                  {edge.label}
+                  {edge.label.length > 20 ? `${edge.label.slice(0, 19)}…` : edge.label}
                 </text>
               </g>
             );
@@ -148,12 +150,12 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
             return (
               <g key={edge.id}>
                 <line
-                  x1={from.x + 56}
+                  x1={from.x + 68}
                   y1={from.y}
-                  x2={to.x - 58}
+                  x2={to.x - 70}
                   y2={to.y}
                   stroke={stroke}
-                  strokeWidth={1.8}
+                  strokeWidth={1.7}
                   strokeDasharray={passed ? undefined : '4 4'}
                   markerEnd={passed ? 'url(#arrow-green)' : 'url(#arrow-amber)'}
                 />
@@ -173,10 +175,10 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
                     ? 'node-workload'
                     : 'node-mid';
             return (
-              <g key={node.id} transform={`translate(${pos.x - 56}, ${pos.y - 18})`}>
-                <rect width="112" height="36" rx="8" className={`graph-node ${nodeClass}`} />
-                <text x="56" y="22" textAnchor="middle" className="node-text">
-                  {node.label.length > 15 ? `${node.label.slice(0, 14)}…` : node.label}
+              <g key={node.id} transform={`translate(${pos.x - 68}, ${pos.y - 17})`}>
+                <rect width="136" height="34" rx="6" className={`graph-node ${nodeClass}`} />
+                <text x="68" y="21" textAnchor="middle" className="node-text">
+                  {node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label}
                 </text>
               </g>
             );

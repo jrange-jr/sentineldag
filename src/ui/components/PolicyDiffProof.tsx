@@ -61,16 +61,18 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
       <div className="pane-header">
         <div className="pane-title">
           {runResult.status === 'VERIFIED' ? (
-            <Award size={16} className="text-emerald" />
+            <Award size={16} className="text-emerald shrink-0" />
           ) : (
-            <AlertTriangle size={16} className="text-amber" />
+            <AlertTriangle size={16} className="text-amber shrink-0" />
           )}
           <span>Policy Diff, Governance &amp; Telemetry</span>
         </div>
-        <button type="button" className="btn-secondary btn-sm" onClick={handleExportProof}>
-          <Download size={13} />
-          Export Proof
-        </button>
+        <div className="header-actions">
+          <button type="button" className="btn-secondary btn-sm" onClick={handleExportProof}>
+            <Download size={13} />
+            Export Proof
+          </button>
+        </div>
       </div>
 
       <div className="pane-tabs" role="tablist" aria-label="Result Views">

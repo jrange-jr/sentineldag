@@ -63,14 +63,14 @@ export const DagTraceInspector: React.FC<DagTraceInspectorProps> = ({
     <section className="pane" aria-label="Execution Trace Inspector">
       <div className="pane-header">
         <div className="pane-title">
-          <Activity size={16} className="text-cyan" />
+          <Activity size={16} className="text-cyan shrink-0" />
           <span>DAG State-Graph &amp; Trace Inspector</span>
         </div>
         <div className="header-actions">
           {runResult && (
             <button type="button" className="btn-secondary btn-sm" onClick={handleExportTrace}>
               <Download size={13} />
-              Export Trace JSON
+              Trace JSON
             </button>
           )}
         </div>

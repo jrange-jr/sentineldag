@@ -145,12 +145,12 @@ export const App: React.FC = () => {
         </div>
 
         <div className="status-badges">
-          <span className="badge badge-cyan" title="Execution Runtime">
+          <span className="badge badge-muted" title="Execution Runtime">
             {runtimeInfo.runtimeKind === 'node-server'
               ? 'Node + SQLite WAL'
               : `Zero-Sleep Static ($0 · ${runtimeInfo.storageLabel})`}
           </span>
-          <span className={`badge ${providerMode === 'live_gemini_byok' ? 'badge-amber' : 'badge-emerald'}`}>
+          <span className={`badge ${providerMode === 'live_gemini_byok' ? 'badge-amber' : 'badge-muted'}`}>
             {providerMode === 'live_gemini_byok'
               ? 'Live Gemini BYOK (Verifier-Gated)'
               : 'Local Deterministic Agent (Zero Keys)'}
