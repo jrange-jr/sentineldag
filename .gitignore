@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.data/
+.cleanroom-verify/
+*.log
+.DS_Store
