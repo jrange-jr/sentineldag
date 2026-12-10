@@ -31,9 +31,11 @@ export function generateGovernanceReport(run: RunResult): GovernanceReport {
 
   const crownJewelsBefore = new Set((baseline?.graphAnalysis.paths ?? []).map((p) => p.target)).size;
   const crownJewelsAfter =
-    attackPathsAfter === 0
-      ? 0
-      : new Set((finalSnap?.graphAnalysis.paths ?? []).map((p) => p.target)).size;
+    run.status === 'FAILED'
+      ? crownJewelsBefore
+      : attackPathsAfter === 0
+        ? 0
+        : new Set((finalSnap?.graphAnalysis.paths ?? []).map((p) => p.target)).size;
 
   const finalWorkloads = finalSnap?.workloadResults ?? [];
   const totalWorkloads = run.proof?.totalWorkloads ?? finalWorkloads.length;
@@ -42,16 +44,28 @@ export function generateGovernanceReport(run: RunResult): GovernanceReport {
   const businessCriticalRegressions = Math.max(0, totalWorkloads - workloadsPassedAfter);
 
   const blastRadiusReductionPct =
-    attackPathsBefore === 0
-      ? attackPathsAfter === 0
-        ? 100
-        : 0
-      : Number((((attackPathsBefore - attackPathsAfter) / attackPathsBefore) * 100).toFixed(1));
+    run.status === 'FAILED' || run.roundSnapshots.length === 0
+      ? 0
+      : attackPathsBefore === 0
+        ? attackPathsAfter === 0
+          ? 100
+          : 0
+        : Number((((attackPathsBefore - attackPathsAfter) / attackPathsBefore) * 100).toFixed(1));
 
-  const executiveSummary =
-    run.status === 'VERIFIED'
-      ? `Formal CEGAR verified zero surviving privilege-escalation paths (${attackPathsBefore} -> 0), eliminating 100% of reachable crown-jewel targets (${crownJewelsBefore} -> 0) with 0 business-critical workload regressions (${workloadsPassedAfter}/${totalWorkloads} green) in ${run.cegarRounds} refinement round(s).`
-      : `Circuit Breaker halted remediation (${run.status}) because workload contracts conflict irreconcilably with zero-escalation invariants; isolated ${run.unsatCore?.minimalConflicts.length ?? 0} minimal conflict(s) for executive risk sign-off.`;
+  let executiveSummary: string;
+  if (run.status === 'VERIFIED') {
+    executiveSummary = `Formal CEGAR verified zero surviving privilege-escalation paths (${attackPathsBefore} -> 0), eliminating 100% of reachable crown-jewel targets (${crownJewelsBefore} -> 0) with 0 business-critical workload regressions (${workloadsPassedAfter}/${totalWorkloads} green) in ${run.cegarRounds} refinement round(s).`;
+  } else if (run.status === 'UNSAT_ESCALATED') {
+    executiveSummary = `Circuit Breaker halted remediation (${run.status}) because workload contracts conflict irreconcilably with zero-escalation invariants; isolated ${run.unsatCore?.minimalConflicts.length ?? 0} minimal conflict(s) for executive risk sign-off.`;
+  } else if (run.status === 'CRASHED_CHECKPOINT_SAVED') {
+    executiveSummary = `Execution paused mid-run with WAL checkpoint saved for recovery (${run.spans.length} spans recorded).`;
+  } else {
+    const failureReason =
+      run.guardrailEvents[0]?.detail ??
+      run.spans[run.spans.length - 1]?.message ??
+      'Input failed schema/guardrail validation or Circuit Breaker failure threshold.';
+    executiveSummary = `Execution halted (${run.status}): ${failureReason}`;
+  }
 
   return {
     reportId: `gov_${run.runId}`,
@@ -76,6 +90,13 @@ export function generateGovernanceReport(run: RunResult): GovernanceReport {
 }
 
 export function formatGovernanceMarkdown(report: GovernanceReport): string {
+  const proofStatusLine =
+    report.status === 'VERIFIED' && report.proofSha256
+      ? `- **Formal Proof Certificate SHA-256**: \`${report.proofSha256}\``
+      : report.status === 'UNSAT_ESCALATED'
+        ? '- **Status**: Escalated as Minimal UNSAT Core (no unsafe policy emitted).'
+        : `- **Status**: Execution Halted / Blocked (${report.status}) — no policy changes emitted.`;
+
   return [
     '# SentinelDAG — Least-Privilege & Blast-Radius Reduction Report',
     '',
@@ -89,7 +110,7 @@ export function formatGovernanceMarkdown(report: GovernanceReport): string {
     '| Governance KPI | Baseline (Pre-CEGAR) | Remediated (Post-CEGAR) | Net Impact |',
     '| :--- | :---: | :---: | :---: |',
     `| Multi-Hop Attack Paths | ${report.attackPathsBefore} | ${report.attackPathsAfter} | **-${report.blastRadiusReductionPct}% Blast Radius** |`,
-    `| Reachable Crown-Jewel Admin Nodes | ${report.crownJewelReachabilityBefore} | ${report.crownJewelReachabilityAfter} | ${report.crownJewelReachabilityAfter === 0 ? 'All Crown Jewels Isolated' : 'Escalated to Risk Board'} |`,
+    `| Reachable Crown-Jewel Admin Nodes | ${report.crownJewelReachabilityBefore} | ${report.crownJewelReachabilityAfter} | ${report.status === 'VERIFIED' && report.crownJewelReachabilityAfter === 0 ? 'All Crown Jewels Isolated' : report.status === 'FAILED' ? 'Halted Before Remediation' : 'Escalated to Risk Board'} |`,
     `| Business-Critical Service Regressions | — | ${report.businessCriticalRegressions} | ${report.workloadsPassedAfter}/${report.totalWorkloads} Workloads Green |`,
     `| CEGAR Refinement Rounds | — | ${report.cegarRounds} | ${report.cacheHit ? 'Episodic Memory Cache Hit' : 'Cold Formal Synthesis'} |`,
     `| Security Guardrail Interceptions | — | ${report.guardrailBlocks} | Prompt-Injection / Schema Safe |`,
@@ -100,9 +121,7 @@ export function formatGovernanceMarkdown(report: GovernanceReport): string {
     '',
     '## Cryptographic Proof Integrity',
     '',
-    report.proofSha256
-      ? `- **Formal Proof Certificate SHA-256**: \`${report.proofSha256}\``
-      : '- **Status**: Escalated as Minimal UNSAT Core (no unsafe policy emitted).',
+    proofStatusLine,
     '',
   ].join('\n');
 }

@@ -41,3 +41,9 @@
 - **Audit Findings Addressed**: Materialized `LiveGeminiProposer` patches onto candidate policy AST; eliminated hardcoded `123456789012` account ARNs & `ServiceAccount`-only K8s synthesis; added full nested schema validation for `k8s.roles/bindings`, `iam.scps/resourcePolicies/boundaries/trusts`, and `workloadContracts`; replaced backtracking `RegExp` in `wildcardMatch` with linear-time globbing; wired `CircuitBreaker.recordFailure()`.
 - **Verification**: 32/32 tests, clean-room Check 2, and live browser Check 3 passed (`0` console errors). Appended Lessons #2 & #3 to `PLAYBOOK.md`.
 - **Next**: Phase 4 Cycle 2 Independent Hostile Audit.
+
+## Evolution Cycle 2 — Resource Explicit Deny, Live SSE, Curved Graph & Truthful FAILED UX
+- **Timestamp**: 2026-12-10
+- **Audit Findings Addressed**: Fixed `resourcePolicies` Stage-1 Explicit Deny precedence; added Condition-aware UNSAT probing; added live `POST /api/runs/start` + `EventSource` SSE streaming; branched Governance Report & `PolicyDiffProof` truthfully on `FAILED` runs; added curved Bezier multi-edge routing in `AttackGraphView`; added live Custom Policy baseline preview & span reset.
+- **Verification**: 37/37 tests, clean-room Check 2, and live browser Check 3 passed (`0` console errors). Appended Lessons #4 & #5 to `PLAYBOOK.md`.
+- **Next**: Phase 4 Cycle 3 Independent Hostile Audit.

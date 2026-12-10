@@ -15,3 +15,11 @@
 ### Lesson #3 — Untrusted LLM Proposals Must Actually Enter the Verifier Loop & Failure Thresholds Must Trip Open
 - **Origin**: Phase 4 Cycle 1 Independent Adversarial Judge Audit (`G1` critique).
 - **Rule**: Whenever an optional LLM proposer returns a schema-valid patch, materialize that patch onto the candidate AST so the Formal Verifier genuinely audits it (producing real Safety/Liveness counterexamples on bad proposals); similarly, always wire `CircuitBreaker.recordFailure()` inside retry loops so persistent faults trip `OPEN` cleanly instead of retrying indefinitely.
+
+### Lesson #4 — Stage-1 Explicit Deny Must Span Resource Policies & Governance Reports Must Branch on All Run Statuses
+- **Origin**: Phase 4 Cycle 2 Independent Adversarial Judge Audit (`G1`, `G2` critiques).
+- **Rule**: Evaluate `Explicit Deny` across *every* policy layer (Identity, Permission Boundary, SCP, Trust, and Resource Policy) unconditionally in Stage 1 before checking any `Allow` statement; and never compute default `100%` blast-radius reduction or "UNSAT Core" narratives when `run.status === 'FAILED'` or `roundSnapshots.length === 0`.
+
+### Lesson #5 — Real-Time SSE Requires Asynchronous Run Dispatch & Curved SVG Routing Prevents Multi-Edge Occlusion
+- **Origin**: Phase 4 Cycle 2 Independent Adversarial Judge Audit (`G1`, `G5` critiques).
+- **Rule**: Pair `POST /api/runs/start` (`202` `{ runId }`) with an active in-memory span pub/sub consumed over `EventSource` at `GET /api/runs/:id/stream` so spans stream genuinely live during execution; and group parallel graph edges by `(from, to)` pair using quadratic Bezier offsets + middle-column arching so multi-path escalations remain visually legible.

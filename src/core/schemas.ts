@@ -127,7 +127,7 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
       if (wc.kind !== 'AWS_IAM' && wc.kind !== 'K8S_RBAC') {
         errors.push(`workloadContracts[${idx}] kind must be AWS_IAM or K8S_RBAC.`);
       }
-      if (wc.kind === 'AWS_IAM' && (!wc.iamRequest || typeof wc.iamRequest.principalId !== 'string' || typeof wc.iamRequest.action !== 'string' || typeof wc.iamRequest.resource !== 'string')) {
+      if (wc.kind === 'AWS_IAM' && (!wc.iamRequest || typeof wc.iamRequest.principalId !== 'string' || typeof wc.iamRequest.action !== 'string' || typeof wc.iamRequest.resource !== 'string' || (wc.iamRequest.context !== undefined && (typeof wc.iamRequest.context !== 'object' || wc.iamRequest.context === null || Array.isArray(wc.iamRequest.context))))) {
         errors.push(`workloadContracts[${idx}] AWS_IAM contract requires valid iamRequest.`);
       }
       if (wc.kind === 'K8S_RBAC' && (!wc.k8sRequest || typeof wc.k8sRequest.subject !== 'string' || typeof wc.k8sRequest.namespace !== 'string' || typeof wc.k8sRequest.resource !== 'string' || typeof wc.k8sRequest.verb !== 'string')) {
@@ -144,6 +144,9 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
         if (!p || typeof p.id !== 'string' || typeof p.arn !== 'string' || !Array.isArray(p.identityPolicies)) {
           errors.push('Each IAM principal requires string "id", string "arn", and array "identityPolicies".');
           continue;
+        }
+        if (p.tags !== undefined && (typeof p.tags !== 'object' || p.tags === null || Array.isArray(p.tags))) {
+          errors.push(`Principal ${p.id} "tags" must be a plain object.`);
         }
         p.identityPolicies.forEach((pol, i) => validateIamPolicyObject(pol, `principal[${p.id}].identityPolicies[${i}]`, errors));
         if (p.permissionBoundary !== undefined) {
@@ -234,6 +237,12 @@ export function validateUntrustedProposalSchema(raw: unknown): SchemaValidationR
         for (const a of actions) {
           if (typeof a !== 'string' || !VALID_ACTION_REGEX.test(a)) {
             errors.push(`Invalid proposed IAM action "${String(a)}".`);
+          }
+        }
+        const resources = patch.resource === undefined ? [] : Array.isArray(patch.resource) ? patch.resource : [patch.resource];
+        for (const r of resources) {
+          if (typeof r !== 'string' || !VALID_ARN_OR_WILDCARD_REGEX.test(r)) {
+            errors.push(`Invalid proposed IAM resource "${String(r)}".`);
           }
         }
       }

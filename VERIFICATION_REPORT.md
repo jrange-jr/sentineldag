@@ -45,3 +45,13 @@
   - Verified `Over-Privileged Lambda Pivot` (2-round CEGAR `R0 -> R1 (Sec) -> R2 ✓`, `1 → 0`, `100% (2/2)`).
   - Verified `Compromised CI/CD Runner` cold 3-round CEGAR (`R0 -> R1 -> R2 -> R3 ✓`) after clearing cache.
   - Verified malformed nested K8s bundle (`k8s.roles: [null]`) caught cleanly by `InputGuardrail` (`BLOCKED` span + `Guardrail Triggered (1)` `[SCHEMA_VIOLATION]`, zero crashes).
+
+---
+
+## Phase 4 Cycle 2 Gate (`checkpoint-cycle-2` -> Cycle 2 Mutation)
+- **CHECK 1 (Code, Tests & Disclosures)**: **PASS** — `eslint` (0 errors), `tsc --noEmit` (0 errors), `vite build` (0 errors), `vitest run` (**10/10 files, 37/37 tests passed**, including 5 new Cycle 2 regression tests).
+- **CHECK 2 (Clean-Room Simulation)**: **PASS** — Full archive copy installed (`npm ci --offline --cache /tmp/npm-cache`), linted, built, and passed **37/37 tests** in `.cleanroom-verify`, then cleaned up.
+- **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`0` console errors, `0` failed requests out of `17`, `visited_origins: http://127.0.0.1:8787`):
+  - Verified live SSE (`POST /api/runs/start` `202` -> `EventSource /api/runs/:id/stream` `200`) and automatic `selectedSpanId` reset.
+  - Verified K8s RBAC curved multi-edge Bezier routing (`y = 66.25, 83.25, 100.25`, non-overlapping).
+  - Verified Custom Policy baseline preview (`Custom Baseline (Pre-Remediation)`), `FAILED` crimson card (`EXECUTION HALTED — FAILED`), and `0%` Blast-Radius Reduction in Governance Report on malformed JSON.

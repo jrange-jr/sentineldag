@@ -61,7 +61,7 @@ class RuntimeBridge {
   }): Promise<RunResult> {
     const runtime = await this.detectRuntime();
     if (runtime.runtimeKind === 'node-server') {
-      const res = await fetch('/api/runs', {
+      const startRes = await fetch('/api/runs/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -72,14 +72,39 @@ class RuntimeBridge {
           autoResumeOnCrash: true,
         }),
       });
-      if (!res.ok) {
-        throw new Error(`Server run failed (${res.status})`);
+      if (!startRes.ok) {
+        throw new Error(`Server run failed (${startRes.status})`);
       }
-      const result = (await res.json()) as RunResult;
-      for (const span of result.spans) {
-        params.onSpan?.(span);
+      const { runId } = (await startRes.json()) as { runId: string };
+
+      // Subscribe to real live SSE span stream from Node server
+      if (typeof EventSource !== 'undefined') {
+        await new Promise<void>((resolve, reject) => {
+          const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/stream`);
+          es.addEventListener('span', (ev) => {
+            try {
+              const span = JSON.parse((ev as MessageEvent<string>).data) as TraceSpan;
+              params.onSpan?.(span);
+            } catch {
+              // Ignore malformed event chunk
+            }
+          });
+          es.addEventListener('complete', () => {
+            es.close();
+            resolve();
+          });
+          es.addEventListener('error', () => {
+            es.close();
+            reject(new Error('Live SSE stream interrupted.'));
+          });
+        });
       }
-      return result;
+
+      const finalRes = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+      if (!finalRes.ok) {
+        throw new Error(`Failed to load completed run ${runId} (${finalRes.status})`);
+      }
+      return (await finalRes.json()) as RunResult;
     }
 
     const bundle = params.customBundle ?? (params.scenarioId ? getScenarioById(params.scenarioId) : undefined);

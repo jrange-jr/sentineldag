@@ -38,10 +38,13 @@ export const DagTraceInspector: React.FC<DagTraceInspectorProps> = ({
   liveSpans,
   running,
 }) => {
-  const [selectedSpan, setSelectedSpan] = useState<TraceSpan | null>(null);
+  const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
   const spans = runResult?.spans ?? liveSpans;
   const guardrailEvents: GuardrailEvent[] = runResult?.guardrailEvents ?? [];
-  const activeSpan = selectedSpan ?? spans[spans.length - 1] ?? null;
+  const activeSpan =
+    (selectedSpanId ? spans.find((s) => s.spanId === selectedSpanId) : undefined) ??
+    spans[spans.length - 1] ??
+    null;
 
   const nodeStatusMap = new Map<DagNodeId, string>();
   for (const sp of spans) {
@@ -143,7 +146,7 @@ export const DagTraceInspector: React.FC<DagTraceInspectorProps> = ({
               key={span.spanId}
               type="button"
               className={`trace-row ${activeSpan?.spanId === span.spanId ? 'selected' : ''}`}
-              onClick={() => setSelectedSpan(span)}
+              onClick={() => setSelectedSpanId(span.spanId)}
             >
               <div className="trace-row-top">
                 <span className={`status-pill status-${span.status.toLowerCase()}`}>{span.status}</span>

@@ -238,6 +238,20 @@ export function evaluateIamAccess(bundle: IAMBundle, request: IAMRequestContext)
     }
   }
 
+  let resPolicyAllow: string | undefined;
+  if (bundle.resourcePolicies.length > 0) {
+    const resPolicyRes = evaluatePolicySet(bundle.resourcePolicies, request, principal, true);
+    if (resPolicyRes.explicitDeny) {
+      return {
+        allowed: false,
+        decision: 'EXPLICIT_DENY',
+        matchedDeny: resPolicyRes.explicitDeny,
+        reason: `Explicit Deny matched in resource policy (${resPolicyRes.explicitDeny}).`,
+      };
+    }
+    resPolicyAllow = resPolicyRes.allow;
+  }
+
   if (request.action.toLowerCase() === 'sts:assumerole' && targetRole) {
     if (!targetRole.trustPolicy) {
       return {
@@ -265,19 +279,7 @@ export function evaluateIamAccess(bundle: IAMBundle, request: IAMRequestContext)
   }
 
   // Stage 2: Resource policy / Identity allow
-  let allowedBy = identityRes.allow;
-  if (!allowedBy && bundle.resourcePolicies.length > 0) {
-    const resPolicyRes = evaluatePolicySet(bundle.resourcePolicies, request, principal, true);
-    if (resPolicyRes.explicitDeny) {
-      return {
-        allowed: false,
-        decision: 'EXPLICIT_DENY',
-        matchedDeny: resPolicyRes.explicitDeny,
-        reason: `Explicit Deny matched in resource policy (${resPolicyRes.explicitDeny}).`,
-      };
-    }
-    allowedBy = resPolicyRes.allow;
-  }
+  const allowedBy = identityRes.allow ?? resPolicyAllow;
 
   if (!allowedBy) {
     return {

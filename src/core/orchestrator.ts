@@ -29,6 +29,7 @@ export interface OrchestratorConfig {
 }
 
 export interface RunOptions {
+  runId?: string;
   bundle: unknown;
   provider: ProviderConfig;
   chaos?: ChaosConfig;
@@ -146,7 +147,7 @@ export class SentinelOrchestrator {
 
   async run(options: RunOptions): Promise<RunResult> {
     const runStartMs = performance.now();
-    const runId = createId('run');
+    const runId = options.runId ?? createId('run');
     const spans: TraceSpan[] = [];
     const chaos = options.chaos ?? { faultMode: 'none' };
 

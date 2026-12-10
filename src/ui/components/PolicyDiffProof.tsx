@@ -151,6 +151,29 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
             </div>
           )}
 
+          {runResult.status === 'FAILED' && (
+            <div className="unsat-card">
+              <div className="proof-header">
+                <span className="badge badge-crimson">EXECUTION HALTED — FAILED</span>
+                <span className="muted-xs">{runResult.circuitBreakerState} Breaker</span>
+              </div>
+              <p className="unsat-desc">
+                {runResult.guardrailEvents[0]?.detail ??
+                  runResult.spans[runResult.spans.length - 1]?.message ??
+                  'Run halted before policy remediation.'}
+              </p>
+              {runResult.guardrailEvents.length > 0 && (
+                <ul className="compact-list">
+                  {runResult.guardrailEvents.map((ev) => (
+                    <li key={ev.id} className="callout callout-crimson">
+                      <strong>[{ev.category}]</strong> {ev.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {runResult.unsatCore && (
             <div className="unsat-card">
               <div className="proof-header">
@@ -213,11 +236,13 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
             </div>
             <div className="metric-box">
               <div className="metric-label">Blast-Radius Reduction</div>
-              <div className="metric-val text-emerald">{governance.blastRadiusReductionPct}%</div>
+              <div className={`metric-val ${governance.blastRadiusReductionPct === 100 && governance.status === 'VERIFIED' ? 'text-emerald' : 'text-amber'}`}>
+                {governance.blastRadiusReductionPct}%
+              </div>
             </div>
             <div className="metric-box">
               <div className="metric-label">Service Regressions</div>
-              <div className="metric-val text-emerald">
+              <div className={`metric-val ${governance.businessCriticalRegressions === 0 && governance.status === 'VERIFIED' ? 'text-emerald' : 'text-crimson'}`}>
                 {governance.businessCriticalRegressions} ({governance.workloadsPassedAfter}/{governance.totalWorkloads} green)
               </div>
             </div>

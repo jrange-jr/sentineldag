@@ -109,22 +109,29 @@ export function computeUnsatCore(bundle: PolicyBundle, oscillationDetected: bool
     if (wc.kind === 'AWS_IAM' && wc.iamRequest && bundle.iam) {
       const isolatedBundle = structuredClone(bundle);
       isolatedBundle.workloadContracts = [wc];
+      const ctxEntries = Object.entries(wc.iamRequest.context ?? {});
       for (const p of isolatedBundle.iam!.principals) {
+        if (p.isAdminTarget) continue;
         p.permissionBoundary = undefined;
-        p.identityPolicies = [
-          {
-            id: 'unsat-probe',
-            Version: '2012-10-17',
-            Statement: [
-              {
-                Sid: 'ProbeOnlyThisWorkload',
-                Effect: 'Allow',
-                Action: wc.iamRequest.action,
-                Resource: wc.iamRequest.resource,
-              },
-            ],
-          },
-        ];
+        if (p.id === wc.iamRequest.principalId || p.arn === wc.iamRequest.principalId) {
+          p.identityPolicies = [
+            {
+              id: 'unsat-probe',
+              Version: '2012-10-17',
+              Statement: [
+                {
+                  Sid: 'ProbeOnlyThisWorkload',
+                  Effect: 'Allow',
+                  Action: wc.iamRequest.action,
+                  Resource: wc.iamRequest.resource,
+                  ...(ctxEntries.length > 0 ? { Condition: { StringEquals: Object.fromEntries(ctxEntries) } } : {}),
+                },
+              ],
+            },
+          ];
+        } else {
+          p.identityPolicies = [];
+        }
       }
       const probeGraph = findAttackPaths(isolatedBundle);
       if (probeGraph.paths.length > 0) {

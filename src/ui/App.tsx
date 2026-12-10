@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, KeyRound, Database, Trash2, Zap, FileCode2, Shield } from 'lucide-react';
 import { findAttackPaths } from '../core/attackGraph';
+import { validateAndSanitizeBundle } from '../core/guardrails';
 import { getScenarioById, listScenarioMeta } from '../core/scenarios';
 import { evaluateWorkloadContracts } from '../core/verifier';
 import type {
@@ -51,6 +52,26 @@ export const App: React.FC = () => {
 
   // Instant above-the-fold Round 0 attack-graph baseline before clicking Neutralize Attack Path
   const baselineSnapshot = useMemo<RoundSnapshot[]>(() => {
+    if (workspaceTab === 'custom') {
+      try {
+        const parsed = JSON.parse(customJsonText) as unknown;
+        const guard = validateAndSanitizeBundle(parsed);
+        if (!guard.ok || !guard.sanitized) return [];
+        const graphAnalysis = findAttackPaths(guard.sanitized);
+        const workloadResults = evaluateWorkloadContracts(guard.sanitized);
+        return [
+          {
+            round: 0,
+            stageLabel: `Custom Baseline (Pre-Remediation) — ${graphAnalysis.paths.length} Attack Path(s) Exposed`,
+            bundle: guard.sanitized,
+            graphAnalysis,
+            workloadResults,
+          },
+        ];
+      } catch {
+        return [];
+      }
+    }
     const bundle = getScenarioById(selectedScenarioId);
     if (!bundle) return [];
     const graphAnalysis = findAttackPaths(bundle);
@@ -64,7 +85,7 @@ export const App: React.FC = () => {
         workloadResults,
       },
     ];
-  }, [selectedScenarioId]);
+  }, [selectedScenarioId, workspaceTab, customJsonText]);
 
   const refreshMemory = async () => {
     try {
@@ -175,7 +196,14 @@ export const App: React.FC = () => {
           <button
             type="button"
             className={`btn-secondary ${workspaceTab === 'custom' ? 'btn-active-outline' : ''}`}
-            onClick={() => setWorkspaceTab(workspaceTab === 'custom' ? 'presets' : 'custom')}
+            onClick={() => {
+              const nextTab = workspaceTab === 'custom' ? 'presets' : 'custom';
+              setWorkspaceTab(nextTab);
+              setRunResult(null);
+              setLiveSpans([]);
+              setSelectedRoundIdx(0);
+              setCustomError(null);
+            }}
           >
             <FileCode2 size={15} />
             Custom Policy Input
@@ -238,8 +266,8 @@ export const App: React.FC = () => {
                 >
                   Load Selected Preset
                 </button>
-                <button type="button" className="btn-primary btn-sm" onClick={handleRunCustom}>
-                  Neutralize Custom Bundle
+                <button type="button" className="btn-primary btn-sm" disabled={running} onClick={handleRunCustom}>
+                  {running ? 'Neutralizing...' : 'Neutralize Custom Bundle'}
                 </button>
               </div>
             </div>
@@ -282,6 +310,7 @@ export const App: React.FC = () => {
           snapshots={displayedSnapshots}
           selectedRoundIdx={Math.min(selectedRoundIdx, Math.max(0, displayedSnapshots.length - 1))}
           onSelectRound={setSelectedRoundIdx}
+          runStatus={runResult?.status}
         />
         <DagTraceInspector runResult={runResult} liveSpans={liveSpans} running={running} />
         <PolicyDiffProof runResult={runResult} />

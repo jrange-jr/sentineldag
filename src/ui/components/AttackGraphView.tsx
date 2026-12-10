@@ -1,32 +1,87 @@
 import React from 'react';
-import { ShieldAlert, ShieldCheck, ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
-import type { RoundSnapshot } from '../../core/types';
+import { ShieldAlert, ShieldCheck, ArrowRight, CheckCircle2, XCircle, Ban } from 'lucide-react';
+import type { GraphEdge, RoundSnapshot, RunResult } from '../../core/types';
 
 interface AttackGraphViewProps {
   snapshots: RoundSnapshot[];
   selectedRoundIdx: number;
   onSelectRound: (idx: number) => void;
+  runStatus?: RunResult['status'];
+}
+
+function buildEdgeCurve(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  pairIndex: number,
+  pairTotal: number,
+  hasMidColumn: boolean
+): { d: string; labelX: number; labelY: number } {
+  const sameColumn = Math.abs(from.x - to.x) < 10;
+  if (sameColumn) {
+    // Route same-column hops out to the right margin smoothly
+    const startX = from.x + 68;
+    const endX = to.x + 68;
+    const bulge = 46 + pairIndex * 22;
+    const cx = Math.max(startX, endX) + bulge;
+    const cy = (from.y + to.y) / 2;
+    return {
+      d: `M ${startX} ${from.y} Q ${cx} ${cy} ${endX} ${to.y}`,
+      labelX: (startX + 2 * cx + endX) / 4,
+      labelY: (from.y + 2 * cy + to.y) / 4,
+    };
+  }
+
+  const forward = to.x > from.x;
+  const startX = forward ? from.x + 68 : from.x - 68;
+  const endX = forward ? to.x - 70 : to.x + 70;
+  const midX = (startX + endX) / 2;
+
+  // Spread parallel edges symmetrically + arch long Entry->Admin edges clear of mid-column nodes
+  const centeredOffset = (pairIndex - (pairTotal - 1) / 2) * 34;
+  const spansMid = hasMidColumn && Math.abs(to.x - from.x) > 250;
+  const archOffset = spansMid && pairTotal === 1 ? -46 : spansMid ? centeredOffset - 28 : centeredOffset;
+
+  const cx = midX;
+  const cy = (from.y + to.y) / 2 + archOffset;
+
+  return {
+    d: `M ${startX} ${from.y} Q ${cx} ${cy} ${endX} ${to.y}`,
+    labelX: (startX + 2 * cx + endX) / 4,
+    labelY: (from.y + 2 * cy + to.y) / 4 - 4,
+  };
 }
 
 export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
   snapshots,
   selectedRoundIdx,
   onSelectRound,
+  runStatus,
 }) => {
   const snapshot = snapshots[selectedRoundIdx];
 
   if (!snapshot) {
+    const isFailed = runStatus === 'FAILED';
     return (
       <section className="pane" aria-label="Attack Path Graph">
         <div className="pane-header">
           <div className="pane-title">
-            <ShieldAlert size={16} className="text-cyan" />
+            {isFailed ? (
+              <Ban size={16} className="text-crimson shrink-0" />
+            ) : (
+              <ShieldAlert size={16} className="text-cyan shrink-0" />
+            )}
             <span>Attack-Path &amp; Workload Graph</span>
           </div>
-          <span className="badge badge-muted">Idle</span>
+          <div className="header-actions">
+            <span className={`badge ${isFailed ? 'badge-crimson' : 'badge-muted'}`}>
+              {isFailed ? 'Blocked by Guardrail' : 'Ready'}
+            </span>
+          </div>
         </div>
         <div className="empty-state">
-          Click <strong>Run CEGAR Swarm</strong> to visualize multi-hop privilege escalation paths and workload liveness contracts.
+          {isFailed
+            ? 'InputGuardrail blocked this malformed payload before graph construction. Fix the JSON structure or switch back to a stress-test preset.'
+            : 'Select a preset or edit Custom Policy JSON, then click Neutralize Attack Path to trace multi-hop escalation chains.'}
         </div>
       </section>
     );
@@ -42,7 +97,6 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
     (n) => n.kind === 'TARGET_ADMIN' || n.kind === 'WORKLOAD'
   );
 
-  // Compute clean deterministic SVG coordinates
   const coords = new Map<string, { x: number; y: number }>();
   const placeColumn = (list: typeof graphAnalysis.nodes, x: number, height: number) => {
     const count = Math.max(1, list.length);
@@ -51,10 +105,19 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
       coords.set(n.id, { x, y });
     });
   };
-  const svgHeight = Math.max(260, Math.max(entryNodes.length, midNodes.length, targetNodes.length) * 68);
+  const svgHeight = Math.max(270, Math.max(entryNodes.length, midNodes.length, targetNodes.length) * 68);
   placeColumn(entryNodes, 76, svgHeight);
   placeColumn(midNodes, 280, svgHeight);
   placeColumn(targetNodes, 484, svgHeight);
+
+  // Group parallel edges per (from, to) pair for clean quadratic Bezier separation
+  const edgeGroups = new Map<string, GraphEdge[]>();
+  for (const e of [...attackEdges, ...workloadEdges]) {
+    const key = `${e.from}::${e.to}`;
+    const arr = edgeGroups.get(key) ?? [];
+    arr.push(e);
+    edgeGroups.set(key, arr);
+  }
 
   const isVerifiedRound = graphAnalysis.paths.length === 0 && workloadResults.every((w) => w.passed);
 
@@ -118,22 +181,22 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
             const from = coords.get(edge.from);
             const to = coords.get(edge.to);
             if (!from || !to) return null;
-            const midX = (from.x + to.x) / 2;
-            const midY = (from.y + to.y) / 2 - 9;
+            const group = edgeGroups.get(`${edge.from}::${edge.to}`) ?? [edge];
+            const pairIndex = group.indexOf(edge);
+            const curve = buildEdgeCurve(from, to, pairIndex, group.length, midNodes.length > 0);
             return (
               <g key={edge.id}>
-                <line
-                  x1={from.x + 68}
-                  y1={from.y}
-                  x2={to.x - 70}
-                  y2={to.y}
+                <title>{`${edge.from} -> ${edge.action} -> ${edge.to}`}</title>
+                <path
+                  d={curve.d}
+                  fill="none"
                   stroke="#ef4444"
                   strokeWidth={2}
                   strokeDasharray="6 3"
                   markerEnd="url(#arrow-red)"
                 />
-                <text x={midX} y={midY} textAnchor="middle" className="edge-label edge-label-red">
-                  {edge.label.length > 20 ? `${edge.label.slice(0, 19)}…` : edge.label}
+                <text x={curve.labelX} y={curve.labelY} textAnchor="middle" className="edge-label edge-label-red">
+                  {edge.label.length > 22 ? `${edge.label.slice(0, 21)}…` : edge.label}
                 </text>
               </g>
             );
@@ -147,13 +210,15 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
             const wcResult = workloadResults.find((w) => w.contractId === wcId);
             const passed = wcResult ? wcResult.passed : true;
             const stroke = passed ? '#10b981' : '#f59e0b';
+            const group = edgeGroups.get(`${edge.from}::${edge.to}`) ?? [edge];
+            const pairIndex = group.indexOf(edge);
+            const curve = buildEdgeCurve(from, to, pairIndex, group.length, midNodes.length > 0);
             return (
               <g key={edge.id}>
-                <line
-                  x1={from.x + 68}
-                  y1={from.y}
-                  x2={to.x - 70}
-                  y2={to.y}
+                <title>{`Workload: ${edge.action} on ${edge.resource}`}</title>
+                <path
+                  d={curve.d}
+                  fill="none"
                   stroke={stroke}
                   strokeWidth={1.7}
                   strokeDasharray={passed ? undefined : '4 4'}
@@ -176,6 +241,7 @@ export const AttackGraphView: React.FC<AttackGraphViewProps> = ({
                     : 'node-mid';
             return (
               <g key={node.id} transform={`translate(${pos.x - 68}, ${pos.y - 17})`}>
+                <title>{node.id}</title>
                 <rect width="136" height="34" rx="6" className={`graph-node ${nodeClass}`} />
                 <text x="68" y="21" textAnchor="middle" className="node-text">
                   {node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label}

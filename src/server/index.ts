@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createId } from '../core/crypto';
 import { EpisodicPatternCache } from '../core/memory';
 import { SentinelOrchestrator } from '../core/orchestrator';
 import { getScenarioById, listScenarioMeta } from '../core/scenarios';
-import type { ChaosConfig, ProviderConfig } from '../core/types';
+import type { ChaosConfig, ProviderConfig, RunResult, TraceSpan } from '../core/types';
 import { SqliteWalStore } from './sqliteStore';
 
 const MIME_TYPES: Record<string, string> = {
@@ -23,6 +24,14 @@ export interface ServerOptions {
   dbPath?: string;
   distDir?: string;
   retryBaseDelayMs?: number;
+}
+
+interface ActiveRunState {
+  spans: TraceSpan[];
+  listeners: Set<http.ServerResponse>;
+  done: boolean;
+  result?: RunResult;
+  error?: string;
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown, extraHeaders: Record<string, string> = {}): void {
@@ -63,6 +72,8 @@ export function createServer(options: ServerOptions = {}) {
   const orchestrator = new SentinelOrchestrator(store, cache, {
     retryBaseDelayMs: options.retryBaseDelayMs ?? 35,
   });
+
+  const activeRuns = new Map<string, ActiveRunState>();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -112,6 +123,65 @@ export function createServer(options: ServerOptions = {}) {
         return;
       }
 
+      // Async start endpoint for true live SSE span streaming
+      if (req.method === 'POST' && pathname === '/api/runs/start') {
+        const body = await readJsonBody(req);
+        const scenarioId = typeof body.scenarioId === 'string' ? body.scenarioId : undefined;
+        const bundle = body.bundle ?? (scenarioId ? getScenarioById(scenarioId) : undefined);
+        if (!bundle) {
+          sendJson(res, 400, { error: 'Provide either a valid "scenarioId" or a "bundle" payload.' });
+          return;
+        }
+        const provider = (body.provider as ProviderConfig | undefined) ?? { mode: 'local_deterministic' };
+        const chaos = (body.chaos as ChaosConfig | undefined) ?? { faultMode: 'none' };
+        const autoResumeOnCrash = typeof body.autoResumeOnCrash === 'boolean' ? body.autoResumeOnCrash : true;
+
+        const runId = createId('run');
+        const state: ActiveRunState = { spans: [], listeners: new Set(), done: false };
+        activeRuns.set(runId, state);
+
+        // Kick off orchestrator asynchronously while SSE subscribers stream spans live
+        void orchestrator
+          .run({
+            runId,
+            bundle,
+            provider,
+            chaos,
+            autoResumeOnCrash,
+            onSpan: (span) => {
+              state.spans.push(span);
+              for (const listener of state.listeners) {
+                listener.write(`event: span\ndata: ${JSON.stringify(span)}\n\n`);
+              }
+            },
+          })
+          .then((result) => {
+            state.done = true;
+            state.result = result;
+            for (const listener of state.listeners) {
+              listener.write(
+                `event: complete\ndata: ${JSON.stringify({ runId: result.runId, status: result.status, cegarRounds: result.cegarRounds })}\n\n`
+              );
+              listener.end();
+            }
+            state.listeners.clear();
+            setTimeout(() => activeRuns.delete(runId), 30_000).unref();
+          })
+          .catch((err) => {
+            state.done = true;
+            state.error = err instanceof Error ? err.message : String(err);
+            for (const listener of state.listeners) {
+              listener.write(`event: error\ndata: ${JSON.stringify({ error: state.error })}\n\n`);
+              listener.end();
+            }
+            state.listeners.clear();
+            setTimeout(() => activeRuns.delete(runId), 30_000).unref();
+          });
+
+        sendJson(res, 202, { runId });
+        return;
+      }
+
       if (req.method === 'POST' && pathname === '/api/runs') {
         const body = await readJsonBody(req);
         const scenarioId = typeof body.scenarioId === 'string' ? body.scenarioId : undefined;
@@ -145,6 +215,38 @@ export function createServer(options: ServerOptions = {}) {
           const resumed = await orchestrator.resumeFromCheckpoint(runId, { provider });
           sendJson(res, 200, resumed);
           return;
+        }
+
+        // Live active run SSE streaming before persistence completes
+        if (req.method === 'GET' && action === 'stream') {
+          const active = activeRuns.get(runId);
+          if (active) {
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream',
+              'Cache-Control': 'no-cache',
+              Connection: 'keep-alive',
+              'Access-Control-Allow-Origin': '*',
+            });
+            for (const span of active.spans) {
+              res.write(`event: span\ndata: ${JSON.stringify(span)}\n\n`);
+            }
+            if (active.done) {
+              if (active.result) {
+                res.write(
+                  `event: complete\ndata: ${JSON.stringify({ runId: active.result.runId, status: active.result.status, cegarRounds: active.result.cegarRounds })}\n\n`
+                );
+              } else if (active.error) {
+                res.write(`event: error\ndata: ${JSON.stringify({ error: active.error })}\n\n`);
+              }
+              res.end();
+            } else {
+              active.listeners.add(res);
+              req.on('close', () => {
+                active.listeners.delete(res);
+              });
+            }
+            return;
+          }
         }
 
         const run = await store.getRun(runId);
