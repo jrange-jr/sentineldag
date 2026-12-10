@@ -48,6 +48,14 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown, extra
 
 class BadJsonError extends Error {}
 
+export const RUNTIME_MARKER_META = '<meta name="sentineldag-runtime" content="node" />';
+
+/** Marks index.html as served by the Node backend so the SPA probes /api/health only here. */
+export function injectRuntimeMarker(html: string): string {
+  if (html.includes(RUNTIME_MARKER_META)) return html;
+  return html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n    ${RUNTIME_MARKER_META}`);
+}
+
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -295,16 +303,23 @@ export function createServer(options: ServerOptions = {}) {
       if (req.method === 'GET' && fs.existsSync(distDir)) {
         const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
         const resolved = path.resolve(distDir, relPath);
-        if (resolved.startsWith(distDir) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        const indexHtml = path.join(distDir, 'index.html');
+        const sendIndex = () => {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(injectRuntimeMarker(fs.readFileSync(indexHtml, 'utf8')));
+        };
+        if (resolved.startsWith(distDir + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+          if (resolved === indexHtml) {
+            sendIndex();
+            return;
+          }
           const ext = path.extname(resolved);
           res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
           fs.createReadStream(resolved).pipe(res);
           return;
         }
-        const indexHtml = path.join(distDir, 'index.html');
         if (fs.existsSync(indexHtml)) {
-          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          fs.createReadStream(indexHtml).pipe(res);
+          sendIndex();
           return;
         }
       }

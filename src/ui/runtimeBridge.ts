@@ -2,6 +2,7 @@ import { EpisodicPatternCache, type PersistenceStore } from '../core/memory';
 import { SentinelOrchestrator } from '../core/orchestrator';
 import { getScenarioById } from '../core/scenarios';
 import type { ChaosConfig, EpisodicPattern, ProviderConfig, RunResult, TraceSpan } from '../core/types';
+import { readRuntimeMarker, shouldProbeBackend } from './backendProbe';
 import { IndexedDbStore } from './indexedDbStore';
 import { ResilientPersistenceStore } from './resilientStore';
 
@@ -29,7 +30,12 @@ class RuntimeBridge {
 
   async detectRuntime(): Promise<RuntimeInfo> {
     if (this.backendAvailable === null) {
+      const probe = shouldProbeBackend({
+        devServer: import.meta.env.DEV === true,
+        runtimeMarker: readRuntimeMarker(typeof document !== 'undefined' ? document : undefined),
+      });
       try {
+        if (!probe) throw new Error('Static host: no backend marker, skipping /api/health probe.');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 500);
         const res = await fetch('/api/health', { signal: controller.signal });

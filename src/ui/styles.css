@@ -88,6 +88,9 @@ body {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  /* Clamp to the topbar width so buttons wrap instead of overflowing on phones */
+  max-width: 100%;
+  min-width: 0;
 }
 
 .badge {
@@ -913,5 +916,21 @@ button {
   }
   .mission-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: keep the primary CTA fully visible and thumb-sized */
+@media (max-width: 640px) {
+  .topbar .cta-group {
+    width: 100%;
+  }
+  .topbar .cta-group .btn-primary {
+    flex: 1 1 100%;
+    justify-content: center;
+    order: -1;
+  }
+  .topbar .cta-group .btn-secondary {
+    flex: 1 1 0;
+    justify-content: center;
   }
 }

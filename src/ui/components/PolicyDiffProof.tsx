@@ -3,6 +3,7 @@ import { Award, AlertTriangle, BarChart3, Check, Copy, Download, FileText, Termi
 import { formatGovernanceMarkdown, generateGovernanceReport } from '../../core/governanceReport';
 import { computeCegarTelemetry } from '../../core/telemetry';
 import type { RunResult } from '../../core/types';
+import { copyTextToClipboard } from '../clipboard';
 
 interface PolicyDiffProofProps {
   runResult: RunResult | null;
@@ -12,7 +13,7 @@ type PaneTab = 'proof_diff' | 'governance' | 'telemetry';
 
 export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) => {
   const [activeTab, setActiveTab] = useState<PaneTab>('proof_diff');
-  const [copiedDiff, setCopiedDiff] = useState(false);
+  const [copiedDiff, setCopiedDiff] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   if (!runResult) {
     return (
@@ -63,25 +64,9 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
       .map((line) => `${line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' '} ${line.text}`)
       .join('\n');
     const fullDiff = `${header}\n${body}`;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(fullDiff);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = fullDiff;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
-      setCopiedDiff(true);
-      setTimeout(() => setCopiedDiff(false), 2000);
-    } catch {
-      setCopiedDiff(true);
-      setTimeout(() => setCopiedDiff(false), 2000);
-    }
+    const ok = await copyTextToClipboard(fullDiff);
+    setCopiedDiff(ok ? 'copied' : 'failed');
+    setTimeout(() => setCopiedDiff('idle'), 2000);
   };
 
   return (
@@ -237,8 +222,18 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
                 onClick={handleCopyPatchedDiff}
                 disabled={runResult.diffLines.length === 0}
               >
-                {copiedDiff ? <Check size={13} className="text-emerald" /> : <Copy size={13} />}
-                {copiedDiff ? 'Copied!' : 'Copy Patched Policy Diff'}
+                {copiedDiff === 'copied' ? (
+                  <Check size={13} className="text-emerald" />
+                ) : copiedDiff === 'failed' ? (
+                  <AlertTriangle size={13} className="text-amber" />
+                ) : (
+                  <Copy size={13} />
+                )}
+                {copiedDiff === 'copied'
+                  ? 'Copied!'
+                  : copiedDiff === 'failed'
+                    ? 'Copy blocked by browser'
+                    : 'Copy Patched Policy Diff'}
               </button>
             </div>
             <div className="diff-scroll">
