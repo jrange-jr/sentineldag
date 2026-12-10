@@ -55,3 +55,12 @@
   - Verified live SSE (`POST /api/runs/start` `202` -> `EventSource /api/runs/:id/stream` `200`) and automatic `selectedSpanId` reset.
   - Verified K8s RBAC curved multi-edge Bezier routing (`y = 66.25, 83.25, 100.25`, non-overlapping).
   - Verified Custom Policy baseline preview (`Custom Baseline (Pre-Remediation)`), `FAILED` crimson card (`EXECUTION HALTED — FAILED`), and `0%` Blast-Radius Reduction in Governance Report on malformed JSON.
+
+---
+
+## Phase 4 Cycle 3 Gate (`checkpoint-cycle-3` -> Cycle 3 Mutation)
+- **CHECK 1 (Code, Tests & Disclosures)**: **PASS** — `eslint` (0 errors), `tsc --noEmit` (0 errors), `vite build` (0 errors), `ZERO_STUBS_OR_SKIPS`, `vitest run` (**11/11 files, 42/42 tests passed**, including 5 new Cycle 3 regression tests), `npm run bench` (100% convergence across 6 scenarios, 66.7% round reduction, 100% chaos recovery, 21/21 guardrail blocks).
+- **CHECK 2 (Clean-Room Simulation)**: **PASS** — Full archive copy installed (`npm ci --offline --cache /tmp/npm-cache`), linted, built, and passed **42/42 tests** in `.cleanroom-verify`, then cleaned up.
+- **CHECK 3 (Live Browser Audit at `http://127.0.0.1:8787`)**: **PASS** (`0` console errors, `0` failed requests, `visited_origins: http://127.0.0.1:8787`):
+  - Verified live convergence on Preset 1 and `Over-Privileged Lambda Pivot`.
+  - Verified live inline `JSON Syntax Preview:` diagnostic on `{invalid` input and clean reset via `Load Selected Preset`.

@@ -1,8 +1,9 @@
-import { EpisodicPatternCache, InMemoryStore, type PersistenceStore } from '../core/memory';
+import { EpisodicPatternCache, type PersistenceStore } from '../core/memory';
 import { SentinelOrchestrator } from '../core/orchestrator';
 import { getScenarioById } from '../core/scenarios';
 import type { ChaosConfig, EpisodicPattern, ProviderConfig, RunResult, TraceSpan } from '../core/types';
 import { IndexedDbStore } from './indexedDbStore';
+import { ResilientPersistenceStore } from './resilientStore';
 
 export interface RuntimeInfo {
   runtimeKind: 'node-server' | 'browser-wasm-free';
@@ -17,7 +18,9 @@ class RuntimeBridge {
   private localOrchestrator: SentinelOrchestrator;
 
   constructor() {
-    this.localStore = typeof indexedDB !== 'undefined' ? new IndexedDbStore() : new InMemoryStore();
+    this.localStore = new ResilientPersistenceStore(
+      typeof indexedDB !== 'undefined' ? new IndexedDbStore() : null
+    );
     this.localCache = new EpisodicPatternCache(this.localStore);
     this.localOrchestrator = new SentinelOrchestrator(this.localStore, this.localCache, {
       retryBaseDelayMs: 65,
@@ -31,7 +34,8 @@ class RuntimeBridge {
         const timer = setTimeout(() => controller.abort(), 500);
         const res = await fetch('/api/health', { signal: controller.signal });
         clearTimeout(timer);
-        if (res.ok) {
+        const contentType = res.headers.get('content-type') ?? '';
+        if (res.ok && contentType.includes('application/json')) {
           const data = (await res.json()) as { status?: string; storageBackend?: string };
           if (data.status === 'ok') {
             this.backendAvailable = true;
@@ -48,7 +52,7 @@ class RuntimeBridge {
 
     return {
       runtimeKind: this.backendAvailable ? 'node-server' : 'browser-wasm-free',
-      storageLabel: this.storageLabel,
+      storageLabel: this.backendAvailable ? this.storageLabel : this.localStore.backendName,
     };
   }
 

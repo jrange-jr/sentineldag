@@ -50,16 +50,21 @@ export const App: React.FC = () => {
   const [patterns, setPatterns] = useState<EpisodicPattern[]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Instant above-the-fold Round 0 attack-graph baseline before clicking Neutralize Attack Path
-  const baselineSnapshot = useMemo<RoundSnapshot[]>(() => {
-    if (workspaceTab === 'custom') {
-      try {
-        const parsed = JSON.parse(customJsonText) as unknown;
-        const guard = validateAndSanitizeBundle(parsed);
-        if (!guard.ok || !guard.sanitized) return [];
-        const graphAnalysis = findAttackPaths(guard.sanitized);
-        const workloadResults = evaluateWorkloadContracts(guard.sanitized);
-        return [
+  // Instant above-the-fold Round 0 attack-graph baseline + live schema preview
+  const customPreview = useMemo<{ snapshots: RoundSnapshot[]; hint: string | null }>(() => {
+    if (workspaceTab !== 'custom') {
+      return { snapshots: [], hint: null };
+    }
+    try {
+      const parsed = JSON.parse(customJsonText) as unknown;
+      const guard = validateAndSanitizeBundle(parsed);
+      if (!guard.ok || !guard.sanitized) {
+        return { snapshots: [], hint: `Schema Preview: ${guard.errors[0] ?? 'Invalid bundle schema.'}` };
+      }
+      const graphAnalysis = findAttackPaths(guard.sanitized);
+      const workloadResults = evaluateWorkloadContracts(guard.sanitized);
+      return {
+        snapshots: [
           {
             round: 0,
             stageLabel: `Custom Baseline (Pre-Remediation) — ${graphAnalysis.paths.length} Attack Path(s) Exposed`,
@@ -67,10 +72,20 @@ export const App: React.FC = () => {
             graphAnalysis,
             workloadResults,
           },
-        ];
-      } catch {
-        return [];
-      }
+        ],
+        hint: null,
+      };
+    } catch (err) {
+      return {
+        snapshots: [],
+        hint: `JSON Syntax Preview: ${err instanceof Error ? err.message : 'Invalid JSON.'}`,
+      };
+    }
+  }, [workspaceTab, customJsonText]);
+
+  const baselineSnapshot = useMemo<RoundSnapshot[]>(() => {
+    if (workspaceTab === 'custom') {
+      return customPreview.snapshots;
     }
     const bundle = getScenarioById(selectedScenarioId);
     if (!bundle) return [];
@@ -85,7 +100,7 @@ export const App: React.FC = () => {
         workloadResults,
       },
     ];
-  }, [selectedScenarioId, workspaceTab, customJsonText]);
+  }, [selectedScenarioId, workspaceTab, customPreview]);
 
   const refreshMemory = async () => {
     try {
@@ -233,6 +248,7 @@ export const App: React.FC = () => {
               <button
                 key={sc.id}
                 type="button"
+                disabled={running}
                 className={`scenario-pill ${selectedScenarioId === sc.id ? 'active' : ''}`}
                 onClick={() => {
                   setSelectedScenarioId(sc.id);
@@ -259,9 +275,15 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={running}
                   onClick={() => {
                     const base = getScenarioById(selectedScenarioId);
-                    if (base) setCustomJsonText(JSON.stringify(base, null, 2));
+                    if (base) {
+                      setCustomJsonText(JSON.stringify(base, null, 2));
+                      setRunResult(null);
+                      setLiveSpans([]);
+                      setCustomError(null);
+                    }
                   }}
                 >
                   Load Selected Preset
@@ -275,10 +297,17 @@ export const App: React.FC = () => {
               className="code-textarea"
               aria-label="Custom Policy JSON Input"
               value={customJsonText}
-              onChange={(e) => setCustomJsonText(e.target.value)}
+              onChange={(e) => {
+                setCustomJsonText(e.target.value);
+                setRunResult(null);
+                setLiveSpans([]);
+                setCustomError(null);
+              }}
               rows={7}
             />
-            {customError && <div className="callout callout-crimson">{customError}</div>}
+            {(customError || customPreview.hint) && (
+              <div className="callout callout-crimson">{customError ?? customPreview.hint}</div>
+            )}
           </div>
         )}
 

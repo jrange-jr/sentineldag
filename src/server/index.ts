@@ -46,6 +46,8 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown, extra
   res.end(text);
 }
 
+class BadJsonError extends Error {}
+
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -53,13 +55,17 @@ async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, u
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
     if (total > 1_000_000) {
-      throw new Error('Request payload exceeds 1MB limit.');
+      throw new BadJsonError('Request payload exceeds 1MB limit.');
     }
     chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
-  return JSON.parse(raw) as Record<string, unknown>;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw new BadJsonError('Request body must be valid JSON.');
+  }
 }
 
 export function createServer(options: ServerOptions = {}) {
@@ -305,7 +311,8 @@ export function createServer(options: ServerOptions = {}) {
 
       sendJson(res, 404, { error: `Route ${pathname} not found.` });
     } catch (err) {
-      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+      const status = err instanceof BadJsonError ? 400 : 500;
+      sendJson(res, status, { error: err instanceof Error ? err.message : String(err) });
     }
   });
 

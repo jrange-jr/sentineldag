@@ -48,13 +48,14 @@ export function computeWorkloadSignature(contracts: WorkloadContract[]): string 
 
 function buildConditionedStatementsFromContracts(
   principalId: string,
+  principalArn: string,
   contracts: WorkloadContract[]
 ): IAMStatement[] {
   const stmts: IAMStatement[] = [];
   let idx = 1;
   for (const wc of contracts) {
     if (!wc.expectedAllowed || !wc.iamRequest) continue;
-    if (wc.iamRequest.principalId !== principalId) continue;
+    if (wc.iamRequest.principalId !== principalId && wc.iamRequest.principalId !== principalArn) continue;
 
     const stmt: IAMStatement = {
       Sid: `ScopedWorkload${idx++}`,
@@ -62,7 +63,7 @@ function buildConditionedStatementsFromContracts(
       Action: wc.iamRequest.action,
       Resource: wc.iamRequest.resource,
     };
-    const ctxEntries = Object.entries(wc.iamRequest.context);
+    const ctxEntries = Object.entries(wc.iamRequest.context ?? {});
     if (ctxEntries.length > 0) {
       stmt.Condition = {
         StringEquals: Object.fromEntries(ctxEntries),
@@ -151,9 +152,18 @@ function synthesizeAwsRound(
   ) {
     for (const p of iam.principals) {
       if (p.isAdminTarget) continue;
-      const scopedStmts = buildConditionedStatementsFromContracts(p.id, next.workloadContracts);
+      const scopedStmts = buildConditionedStatementsFromContracts(p.id, p.arn, next.workloadContracts);
 
       if (p.isEntryPoint || scopedStmts.length > 0) {
+        const requiredActionsLower = new Set(
+          scopedStmts.flatMap((s) => (Array.isArray(s.Action) ? s.Action : [s.Action]).map((a) => a.toLowerCase()))
+        );
+        const alwaysDeniedMutations = ['iam:AttachRolePolicy', 'iam:PutRolePolicy', 'iam:CreatePolicyVersion'];
+        const conditionalDenies = ['lambda:CreateFunction', 'ec2:RunInstances', 'sts:AssumeRole'].filter(
+          (act) => !requiredActionsLower.has(act.toLowerCase())
+        );
+        const denyActions = [...alwaysDeniedMutations, ...conditionalDenies];
+
         const boundaryPolicy: IAMPolicy = {
           id: `${p.id.replace(/[^a-z0-9-]/gi, '-')}-boundary`,
           Version: '2012-10-17',
@@ -171,14 +181,7 @@ function synthesizeAwsRound(
             {
               Sid: 'ExplicitDenyEscalationPrimitives',
               Effect: 'Deny',
-              Action: [
-                'iam:AttachRolePolicy',
-                'iam:PutRolePolicy',
-                'iam:CreatePolicyVersion',
-                'lambda:CreateFunction',
-                'ec2:RunInstances',
-                'sts:AssumeRole',
-              ],
+              Action: denyActions,
               Resource: '*',
             },
           ],
@@ -223,7 +226,7 @@ function synthesizeAwsRound(
   if (hasLivenessCx) {
     for (const p of iam.principals) {
       if (p.isAdminTarget) continue;
-      const scopedStmts = buildConditionedStatementsFromContracts(p.id, next.workloadContracts);
+      const scopedStmts = buildConditionedStatementsFromContracts(p.id, p.arn, next.workloadContracts);
       if (!p.isEntryPoint && scopedStmts.length === 0) continue;
 
       const acct = extractAccountId(p.arn);

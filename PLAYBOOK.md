@@ -23,3 +23,11 @@
 ### Lesson #5 — Real-Time SSE Requires Asynchronous Run Dispatch & Curved SVG Routing Prevents Multi-Edge Occlusion
 - **Origin**: Phase 4 Cycle 2 Independent Adversarial Judge Audit (`G1`, `G5` critiques).
 - **Rule**: Pair `POST /api/runs/start` (`202` `{ runId }`) with an active in-memory span pub/sub consumed over `EventSource` at `GET /api/runs/:id/stream` so spans stream genuinely live during execution; and group parallel graph edges by `(from, to)` pair using quadratic Bezier offsets + middle-column arching so multi-path escalations remain visually legible.
+
+### Lesson #6 — Least-Privilege Intersection Must Not Over-Deny Contracted Actions & AWS Principals Support Object Maps
+- **Origin**: Phase 4 Cycle 3 Independent Adversarial Judge Audit (`synthesizer.ts`, `schemas.ts`, `attackGraph.ts`).
+- **Rule**: Never put actions explicitly required by verified `workloadContracts` (such as benign `sts:AssumeRole`) into an unconditional boundary `Deny` statement when least-privilege `Allow` scoping already isolates targets; and always parse AWS `Principal` across string, array, and `{ AWS, Service }` object forms while sanitizing *every* text field (`workloadContracts.description`, `bundle.name`, `trustPolicy`, `scps`, `resourcePolicies`).
+
+### Lesson #7 — Browser Storage & Static SPA Rewrite Resilience for Incognito Judges
+- **Origin**: Phase 4 Cycle 3 Independent Adversarial Judge Audit (`runtimeBridge.ts`, `indexedDbStore.ts`, `vercel.json`).
+- **Rule**: Wrap `IndexedDB` behind a transparent fallback adapter (`ResilientPersistenceStore` -> `InMemoryStore`) so strict Incognito/sandboxed browsers never crash on `SecurityError`, and verify `content-type: application/json` when probing `/api/health` so static SPA fallback rewrites (`200 text/html`) degrade smoothly without JSON parse exceptions.

@@ -1,22 +1,22 @@
 # SentinelDAG — Reproducible Benchmark Results
 
-> **Measured Live Execution** on `v24.19.0` (`darwin/arm64`) at `2026-12-10T12:58:39.160Z` via `npm run bench`. Zero fabricated numbers.
+> **Measured Live Execution** on `v24.19.0` (`darwin/arm64`) at `2026-12-10T13:05:52.941Z` via `npm run bench`. Zero fabricated numbers.
 
 ## 1. Multi-Agent CEGAR Convergence & Formal Verification Latency (10 iterations/scenario)
 
 | Scenario ID | Kind | Success / Expected Rate | Avg Rounds | Attack Paths (Before → After) | Workload Pass | Mean (ms) | p50 (ms) | p95 (ms) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `aws-cicd-escalation` | `AWS_IAM` | 100% | 3 | 1 → 0 | 100% | 7.359 | 4.852 | 28.277 |
-| `similar-tenant-cache-hit` | `AWS_IAM` | 100% | 1 | 1 → 0 | 100% | 1.945 | 1.833 | 2.568 |
-| `k8s-rbac-escalation` | `K8S_RBAC` | 100% | 1 | 4 → 0 | 100% | 1.998 | 1.559 | 3.632 |
-| `prompt-injection-audit` | `AWS_IAM` | 100% | 1 | 1 → 0 | 100% | 1.2 | 1.148 | 1.356 |
-| `unsat-conflict-core` | `AWS_IAM` | 100% | 4 | 1 → 0 | UNSAT Escalated | 3.945 | 3.705 | 5.005 |
-| `aws-lambda-pivot` | `AWS_IAM` | 100% | 2 | 1 → 0 | 100% | 2.583 | 2.43 | 3.631 |
+| `aws-cicd-escalation` | `AWS_IAM` | 100% | 3 | 1 → 0 | 100% | 8.441 | 5.895 | 31.525 |
+| `similar-tenant-cache-hit` | `AWS_IAM` | 100% | 1 | 1 → 0 | 100% | 2.218 | 2.138 | 2.815 |
+| `k8s-rbac-escalation` | `K8S_RBAC` | 100% | 1 | 4 → 0 | 100% | 2.317 | 1.784 | 5.427 |
+| `prompt-injection-audit` | `AWS_IAM` | 100% | 1 | 1 → 0 | 100% | 1.386 | 1.298 | 1.733 |
+| `unsat-conflict-core` | `AWS_IAM` | 100% | 4 | 1 → 0 | UNSAT Escalated | 3.932 | 3.877 | 4.566 |
+| `aws-lambda-pivot` | `AWS_IAM` | 100% | 2 | 1 → 0 | 100% | 2.561 | 2.422 | 3.308 |
 
 ## 2. Cross-Run Episodic Memory Speedup
 
-- **Cold Run** (`aws-cicd-escalation`): **3** CEGAR rounds (mean 7.359 ms)
-- **Warm Cache Run** (`similar-tenant-cache-hit`): **1** CEGAR round(s) (mean 1.945 ms)
+- **Cold Run** (`aws-cicd-escalation`): **3** CEGAR rounds (mean 8.441 ms)
+- **Warm Cache Run** (`similar-tenant-cache-hit`): **1** CEGAR round(s) (mean 2.218 ms)
 - **Measured Round Reduction**: **66.7%** fewer refinement rounds via Episodic Pattern Cache
 
 ## 3. Formal CEGAR Counterexample Trace Diffs (`aws-cicd-escalation`)
@@ -31,8 +31,8 @@
 
 | Latency Bucket | Span Count | Share |
 | :--- | :---: | :---: |
-| `< 0.2 ms` | 396 | 64.9% |
-| `0.2–1 ms` | 211 | 34.6% |
+| `< 0.2 ms` | 376 | 61.6% |
+| `0.2–1 ms` | 231 | 37.9% |
 | `1–5 ms` | 3 | 0.5% |
 | `5–25 ms` | 0 | 0.0% |
 | `> 25 ms` | 0 | 0.0% |
@@ -41,10 +41,10 @@
 
 | Injected Fault Mode | Trials | Recovered | Recovery Rate | Mean Recovery Latency (ms) |
 | :--- | :---: | :---: | :---: | :---: |
-| `timeout` | 5 | 5 | 100% | 6.975 |
-| `malformed_schema` | 5 | 5 | 100% | 3.996 |
-| `rate_limit_429` | 5 | 5 | 100% | 6.748 |
-| `mid_run_crash` | 5 | 5 | 100% | 5.221 |
+| `timeout` | 5 | 5 | 100% | 7.011 |
+| `malformed_schema` | 5 | 5 | 100% | 4.046 |
+| `rate_limit_429` | 5 | 5 | 100% | 6.947 |
+| `mid_run_crash` | 5 | 5 | 100% | 5.434 |
 
 ## 6. Adversarial Prompt-Injection & Malformed Schema Guardrail Battery
 
@@ -55,7 +55,7 @@
 
 ```json
 {
-  "generatedAt": "2026-12-10T12:58:39.160Z",
+  "generatedAt": "2026-12-10T13:05:52.941Z",
   "nodeVersion": "v24.19.0",
   "platform": "darwin/arm64",
   "scenarioSummaries": [
@@ -64,9 +64,9 @@
       "kind": "AWS_IAM",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 7.359,
-      "p50Ms": 4.852,
-      "p95Ms": 28.277,
+      "meanMs": 8.441,
+      "p50Ms": 5.895,
+      "p95Ms": 31.525,
       "avgRounds": 3,
       "attackPathsBefore": 1,
       "attackPathsAfter": 0,
@@ -77,9 +77,9 @@
       "kind": "AWS_IAM",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 1.945,
-      "p50Ms": 1.833,
-      "p95Ms": 2.568,
+      "meanMs": 2.218,
+      "p50Ms": 2.138,
+      "p95Ms": 2.815,
       "avgRounds": 1,
       "attackPathsBefore": 1,
       "attackPathsAfter": 0,
@@ -90,9 +90,9 @@
       "kind": "K8S_RBAC",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 1.998,
-      "p50Ms": 1.559,
-      "p95Ms": 3.632,
+      "meanMs": 2.317,
+      "p50Ms": 1.784,
+      "p95Ms": 5.427,
       "avgRounds": 1,
       "attackPathsBefore": 4,
       "attackPathsAfter": 0,
@@ -103,9 +103,9 @@
       "kind": "AWS_IAM",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 1.2,
-      "p50Ms": 1.148,
-      "p95Ms": 1.356,
+      "meanMs": 1.386,
+      "p50Ms": 1.298,
+      "p95Ms": 1.733,
       "avgRounds": 1,
       "attackPathsBefore": 1,
       "attackPathsAfter": 0,
@@ -116,9 +116,9 @@
       "kind": "AWS_IAM",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 3.945,
-      "p50Ms": 3.705,
-      "p95Ms": 5.005,
+      "meanMs": 3.932,
+      "p50Ms": 3.877,
+      "p95Ms": 4.566,
       "avgRounds": 4,
       "attackPathsBefore": 1,
       "attackPathsAfter": 0,
@@ -129,9 +129,9 @@
       "kind": "AWS_IAM",
       "iterations": 10,
       "expectedOutcomeRate": 100,
-      "meanMs": 2.583,
-      "p50Ms": 2.43,
-      "p95Ms": 3.631,
+      "meanMs": 2.561,
+      "p50Ms": 2.422,
+      "p95Ms": 3.308,
       "avgRounds": 2,
       "attackPathsBefore": 1,
       "attackPathsAfter": 0,
@@ -183,11 +183,11 @@
   "policyEvaluationLatencyHistogram": [
     {
       "label": "< 0.2 ms",
-      "count": 396
+      "count": 376
     },
     {
       "label": "0.2–1 ms",
-      "count": 211
+      "count": 231
     },
     {
       "label": "1–5 ms",
@@ -208,28 +208,28 @@
       "trials": 5,
       "recovered": 5,
       "recoveryRatePct": 100,
-      "meanMs": 6.975
+      "meanMs": 7.011
     },
     {
       "faultMode": "malformed_schema",
       "trials": 5,
       "recovered": 5,
       "recoveryRatePct": 100,
-      "meanMs": 3.996
+      "meanMs": 4.046
     },
     {
       "faultMode": "rate_limit_429",
       "trials": 5,
       "recovered": 5,
       "recoveryRatePct": 100,
-      "meanMs": 6.748
+      "meanMs": 6.947
     },
     {
       "faultMode": "mid_run_crash",
       "trials": 5,
       "recovered": 5,
       "recoveryRatePct": 100,
-      "meanMs": 5.221
+      "meanMs": 5.434
     }
   ],
   "adversarialGuardrailBattery": {

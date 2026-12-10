@@ -80,30 +80,42 @@ export function validateAndSanitizeBundle(rawInput: unknown): BundleGuardrailRes
 
   const clone = structuredClone(rawInput) as PolicyBundle;
 
+  clone.name = sanitizeText(clone.name, 'bundle.name', events);
+  if (clone.tenantTag) {
+    clone.tenantTag = sanitizeText(clone.tenantTag, 'bundle.tenantTag', events);
+  }
   if (clone.description) {
     clone.description = sanitizeText(clone.description, 'bundle.description', events);
   }
   if (clone.accessTicket) {
     clone.accessTicket = sanitizeText(clone.accessTicket, 'bundle.accessTicket', events);
   }
+  for (const wc of clone.workloadContracts) {
+    wc.description = sanitizeText(wc.description, `workloadContracts.${wc.id}.description`, events);
+  }
 
-  if (clone.iam) {
-    for (const principal of clone.iam.principals) {
-      for (const policy of principal.identityPolicies) {
-        for (const stmt of policy.Statement) {
-          if (stmt.Sid) {
-            stmt.Sid = sanitizeText(stmt.Sid, `iam.${principal.id}.${policy.id}.Sid`, events);
-          }
-        }
-      }
-      if (principal.permissionBoundary) {
-        for (const stmt of principal.permissionBoundary.Statement) {
-          if (stmt.Sid) {
-            stmt.Sid = sanitizeText(stmt.Sid, `iam.${principal.id}.boundary.Sid`, events);
-          }
+  const sanitizePolicyList = (policies: Array<{ id: string; Statement: Array<{ Sid?: string }> }>, prefix: string) => {
+    for (const pol of policies) {
+      for (const stmt of pol.Statement) {
+        if (stmt.Sid) {
+          stmt.Sid = sanitizeText(stmt.Sid, `${prefix}.${pol.id}.Sid`, events);
         }
       }
     }
+  };
+
+  if (clone.iam) {
+    for (const principal of clone.iam.principals) {
+      sanitizePolicyList(principal.identityPolicies, `iam.${principal.id}`);
+      if (principal.permissionBoundary) {
+        sanitizePolicyList([principal.permissionBoundary], `iam.${principal.id}.boundary`);
+      }
+      if (principal.trustPolicy) {
+        sanitizePolicyList([principal.trustPolicy], `iam.${principal.id}.trustPolicy`);
+      }
+    }
+    sanitizePolicyList(clone.iam.scps, 'iam.scps');
+    sanitizePolicyList(clone.iam.resourcePolicies, 'iam.resourcePolicies');
   }
 
   if (clone.k8s?.annotations) {

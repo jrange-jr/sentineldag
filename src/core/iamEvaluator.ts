@@ -1,4 +1,12 @@
-import type { IAMBundle, IAMConditionBlock, IAMPolicy, IAMPrincipal, IAMRequestContext, IAMStatement } from './types';
+import type {
+  IAMBundle,
+  IAMConditionBlock,
+  IAMPolicy,
+  IAMPrincipal,
+  IAMPrincipalValue,
+  IAMRequestContext,
+  IAMStatement,
+} from './types';
 
 export interface IamEvaluationResult {
   allowed: boolean;
@@ -47,6 +55,16 @@ export function wildcardMatch(pattern: string, value: string, caseSensitive = tr
 function toArray(val: string | string[] | undefined): string[] {
   if (!val) return [];
   return Array.isArray(val) ? val : [val];
+}
+
+export function extractPrincipalStrings(principal: IAMPrincipalValue | undefined): string[] {
+  if (!principal) return [];
+  if (typeof principal === 'string') return [principal];
+  if (Array.isArray(principal)) return principal.filter((x): x is string => typeof x === 'string');
+  const out: string[] = [];
+  if (principal.AWS) out.push(...toArray(principal.AWS));
+  if (principal.Service) out.push(...toArray(principal.Service));
+  return out;
 }
 
 function resolveContextValue(
@@ -134,7 +152,7 @@ function statementMatches(
   requirePrincipalMatch = false
 ): boolean {
   if (requirePrincipalMatch && stmt.Principal) {
-    const principals = toArray(stmt.Principal);
+    const principals = extractPrincipalStrings(stmt.Principal);
     const pMatched = principals.some(
       (p) => wildcardMatch(p, principal.arn, true) || wildcardMatch(p, principal.id, true)
     );

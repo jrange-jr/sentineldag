@@ -49,11 +49,18 @@ export class LiveGeminiProposer implements PolicyProposer {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
 
-  constructor(apiKey: string, model = 'gemini-2.5-flash', fetchImpl: typeof fetch = globalThis.fetch) {
+  constructor(
+    apiKey: string,
+    model = 'gemini-2.5-flash',
+    fetchImpl: typeof fetch = globalThis.fetch,
+    timeoutMs = 10_000
+  ) {
     this.apiKey = apiKey;
     this.model = model;
     this.fetchImpl = fetchImpl;
+    this.timeoutMs = timeoutMs;
   }
 
   async propose(params: {
@@ -72,10 +79,14 @@ export class LiveGeminiProposer implements PolicyProposer {
       `WorkloadContracts: ${JSON.stringify(params.currentBundle.workloadContracts)}`,
     ].join('\n');
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
     try {
       const response = await this.fetchImpl(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
@@ -127,6 +138,8 @@ export class LiveGeminiProposer implements PolicyProposer {
         blockedEvents: [],
         note: `Gemini BYOK call failed (${err instanceof Error ? err.message : String(err)}); fell back to Deterministic Synthesizer (${fallback.strategyUsed}).`,
       };
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

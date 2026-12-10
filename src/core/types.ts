@@ -24,12 +24,20 @@ export interface IAMConditionBlock {
   Null?: Record<string, string | boolean>;
 }
 
+export type IAMPrincipalValue =
+  | string
+  | string[]
+  | {
+      AWS?: string | string[];
+      Service?: string | string[];
+    };
+
 export interface IAMStatement {
   Sid?: string;
   Effect: 'Allow' | 'Deny';
   Action: string | string[];
   Resource: string | string[];
-  Principal?: string | string[];
+  Principal?: IAMPrincipalValue;
   Condition?: IAMConditionBlock;
 }
 

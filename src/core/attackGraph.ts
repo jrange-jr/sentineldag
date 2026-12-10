@@ -1,4 +1,4 @@
-import { evaluateIamAccess } from './iamEvaluator';
+import { evaluateIamAccess, extractPrincipalStrings } from './iamEvaluator';
 import { evaluateK8sAccess, formatK8sSubjectId } from './k8sEvaluator';
 import type {
   AttackGraphAnalysis,
@@ -91,7 +91,7 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
         // Admin target roles cannot be passed directly to Lambda unless their trustPolicy explicitly trusts lambda.amazonaws.com
         const trustsLambda = passTarget.trustPolicy
           ? passTarget.trustPolicy.Statement.some((s) => {
-              const principals = Array.isArray(s.Principal) ? s.Principal : s.Principal ? [s.Principal] : [];
+              const principals = extractPrincipalStrings(s.Principal);
               return s.Effect === 'Allow' && principals.some((pr) => pr === '*' || pr.includes('lambda.amazonaws.com'));
             })
           : !passTarget.isAdminTarget;
@@ -138,7 +138,7 @@ function buildAwsGraph(bundle: PolicyBundle, iam: IAMBundle): AttackGraphAnalysi
         if (passTarget.id === p.id) continue;
         const trustsEc2 = passTarget.trustPolicy
           ? passTarget.trustPolicy.Statement.some((s) => {
-              const principals = Array.isArray(s.Principal) ? s.Principal : s.Principal ? [s.Principal] : [];
+              const principals = extractPrincipalStrings(s.Principal);
               return s.Effect === 'Allow' && principals.some((pr) => pr === '*' || pr.includes('ec2.amazonaws.com'));
             })
           : !passTarget.isAdminTarget;

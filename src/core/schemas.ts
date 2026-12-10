@@ -44,6 +44,19 @@ export function measureMaxDepth(value: unknown, current = 0): number {
   return max;
 }
 
+function isValidPrincipalValue(val: unknown): boolean {
+  if (val === undefined) return true;
+  if (typeof val === 'string') return true;
+  if (Array.isArray(val)) return val.every((v) => typeof v === 'string');
+  if (typeof val === 'object' && val !== null) {
+    const obj = val as { AWS?: unknown; Service?: unknown };
+    const awsOk = obj.AWS === undefined || typeof obj.AWS === 'string' || (Array.isArray(obj.AWS) && obj.AWS.every((x) => typeof x === 'string'));
+    const svcOk = obj.Service === undefined || typeof obj.Service === 'string' || (Array.isArray(obj.Service) && obj.Service.every((x) => typeof x === 'string'));
+    return awsOk && svcOk;
+  }
+  return false;
+}
+
 function validateIamPolicyObject(pol: unknown, label: string, errors: string[]): void {
   if (!pol || typeof pol !== 'object' || Array.isArray(pol)) {
     errors.push(`${label} must be a policy object.`);
@@ -62,17 +75,26 @@ function validateIamPolicyObject(pol: unknown, label: string, errors: string[]):
       errors.push(`Statement in ${label} must be an object.`);
       continue;
     }
-    const s = stmt as { Effect?: unknown; Action?: unknown; Resource?: unknown };
+    const s = stmt as { Effect?: unknown; Action?: unknown; Resource?: unknown; Principal?: unknown };
     if (s.Effect !== 'Allow' && s.Effect !== 'Deny') {
       errors.push(`Statement in ${label} has invalid Effect "${String(s.Effect)}".`);
     }
+    if (!isValidPrincipalValue(s.Principal)) {
+      errors.push(`Statement in ${label} has invalid Principal shape.`);
+    }
     const actions = Array.isArray(s.Action) ? s.Action : [s.Action];
+    if (actions.length === 0) {
+      errors.push(`Statement in ${label} has empty Action.`);
+    }
     for (const act of actions) {
       if (typeof act !== 'string' || !VALID_ACTION_REGEX.test(act)) {
         errors.push(`Invalid IAM Action syntax "${String(act)}" in ${label}.`);
       }
     }
     const resources = Array.isArray(s.Resource) ? s.Resource : [s.Resource];
+    if (resources.length === 0) {
+      errors.push(`Statement in ${label} has empty Resource.`);
+    }
     for (const res of resources) {
       if (typeof res !== 'string' || !VALID_ARN_OR_WILDCARD_REGEX.test(res)) {
         errors.push(`Invalid IAM Resource ARN "${String(res)}" in ${label}.`);
@@ -182,8 +204,17 @@ export function validatePolicyBundleSchema(raw: unknown): SchemaValidationResult
           errors.push(`k8s.roles[${idx}] requires valid kind, string name, and rules array.`);
         } else {
           role.rules.forEach((rule, rIdx) => {
-            if (!rule || typeof rule !== 'object' || !Array.isArray(rule.apiGroups) || !Array.isArray(rule.resources) || !Array.isArray(rule.verbs)) {
-              errors.push(`k8s.roles[${idx}].rules[${rIdx}] requires apiGroups, resources, and verbs arrays.`);
+            if (
+              !rule ||
+              typeof rule !== 'object' ||
+              !Array.isArray(rule.apiGroups) ||
+              !rule.apiGroups.every((g) => typeof g === 'string') ||
+              !Array.isArray(rule.resources) ||
+              !rule.resources.every((r) => typeof r === 'string') ||
+              !Array.isArray(rule.verbs) ||
+              !rule.verbs.every((v) => typeof v === 'string')
+            ) {
+              errors.push(`k8s.roles[${idx}].rules[${rIdx}] requires string arrays for apiGroups, resources, and verbs.`);
             }
           });
         }

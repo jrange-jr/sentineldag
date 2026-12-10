@@ -668,8 +668,15 @@ export class SentinelOrchestrator {
           ctx.onSpan
         );
 
-        // Save proven strategy into Episodic Pattern Memory (only on cold run or increment verified count)
-        if (lastStrategy) {
+        // Save only recognized deterministic strategies into Episodic Pattern Memory
+        const cacheableStrategies = new Set([
+          'SCOPE_WORKLOAD_PLUS_PERMISSION_BOUNDARY',
+          'K8S_NAMESPACE_SCOPED_WORKLOAD_RBAC',
+          'K8S_STRIP_ESCALATION_VERBS',
+          'NAIVE_HIGH_RISK_STRIP',
+          'CONDITIONED_WORKLOAD_RESTORE',
+        ]);
+        if (lastStrategy && cacheableStrategies.has(lastStrategy)) {
           await this.cache.recordSuccess(ctx.archetypeKey, ctx.workloadSig, lastStrategy);
         }
 
