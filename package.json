@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
+    "verify-proof": "tsx scripts/verifyProof.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

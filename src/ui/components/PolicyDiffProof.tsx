@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { Award, AlertTriangle, BarChart3, Check, Copy, Download, FileText, Terminal } from 'lucide-react';
+import { Award, AlertTriangle, BarChart3, Check, Copy, Download, FileText, ShieldCheck, ShieldX, Terminal } from 'lucide-react';
 import { formatGovernanceMarkdown, generateGovernanceReport } from '../../core/governanceReport';
+import {
+  buildPortableProof,
+  tamperPortableProof,
+  verifyPortableProof,
+  type ProofVerificationReport,
+} from '../../core/proofVerifier';
 import { computeCegarTelemetry } from '../../core/telemetry';
 import type { RunResult } from '../../core/types';
 import { copyTextToClipboard } from '../clipboard';
@@ -11,9 +17,30 @@ interface PolicyDiffProofProps {
 
 type PaneTab = 'proof_diff' | 'governance' | 'telemetry';
 
+interface ReVerifyState {
+  runId: string;
+  mode: 'original' | 'tampered';
+  report: ProofVerificationReport;
+}
+
+function downloadBlob(content: string, type: string, filename: string): void {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Defer revocation so Safari/Firefox finish starting the download
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) => {
   const [activeTab, setActiveTab] = useState<PaneTab>('proof_diff');
   const [copiedDiff, setCopiedDiff] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [reVerify, setReVerify] = useState<ReVerifyState | null>(null);
+  const [reVerifying, setReVerifying] = useState(false);
 
   if (!runResult) {
     return (
@@ -37,25 +64,32 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
   const maxHistCount = Math.max(1, ...telemetry.latencyHistogram.map((b) => b.count));
 
   const handleExportProof = () => {
-    const payload = runResult.proof ?? runResult.unsatCore ?? runResult;
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sentineldag-proof-${runResult.runId}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // VERIFIED runs export a self-contained portable proof anyone can re-verify offline
+    const payload = buildPortableProof(runResult) ?? runResult.unsatCore ?? runResult;
+    downloadBlob(JSON.stringify(payload, null, 2), 'application/json', `sentineldag-proof-${runResult.runId}.json`);
   };
+
+  const handleReVerify = async (mode: 'original' | 'tampered') => {
+    const portable = buildPortableProof(runResult);
+    if (!portable) return;
+    setReVerifying(true);
+    try {
+      // JSON round-trip = exactly what a downloaded file contains
+      const fileContents = JSON.parse(
+        JSON.stringify(mode === 'tampered' ? tamperPortableProof(portable) : portable)
+      ) as unknown;
+      const report = await verifyPortableProof(fileContents);
+      setReVerify({ runId: runResult.runId, mode, report });
+    } finally {
+      setReVerifying(false);
+    }
+  };
+
+  const activeReVerify = reVerify && reVerify.runId === runResult.runId ? reVerify : null;
 
   const handleDownloadGovernance = () => {
     const md = formatGovernanceMarkdown(governance);
-    const blob = new Blob([md], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sentineldag-governance-report-${runResult.runId}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(md, 'text/markdown', `sentineldag-governance-report-${runResult.runId}.md`);
   };
 
   const handleCopyPatchedDiff = async () => {
@@ -161,6 +195,59 @@ export const PolicyDiffProof: React.FC<PolicyDiffProofProps> = ({ runResult }) =
                 <Terminal size={12} className="text-cyan shrink-0" />
                 <code className="mono-xs">{runResult.proof.cliVerifyCommand}</code>
               </div>
+              <div className="reverify-actions">
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={reVerifying}
+                  onClick={() => handleReVerify('original')}
+                  title="Re-check this proof from scratch: recompute SHA-256 and re-run the attack-graph and workload checks"
+                >
+                  <ShieldCheck size={13} className="text-emerald" />
+                  Re-Verify Proof
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  disabled={reVerifying}
+                  onClick={() => handleReVerify('tampered')}
+                  title="Simulate an attacker editing the verified policy (strip boundary + wildcard grant) and re-verify"
+                >
+                  <ShieldX size={13} className="text-crimson" />
+                  Tamper Test
+                </button>
+              </div>
+              {activeReVerify && (
+                <div
+                  className={`reverify-panel ${activeReVerify.report.valid ? 'reverify-valid' : 'reverify-invalid'}`}
+                  data-testid="reverify-panel"
+                >
+                  <div className="reverify-head">
+                    <span className={`badge ${activeReVerify.report.valid ? 'badge-emerald' : 'badge-crimson'}`}>
+                      {activeReVerify.report.valid ? 'INDEPENDENTLY RE-VERIFIED' : 'PROOF REJECTED'}
+                    </span>
+                    <span className="muted-xs">
+                      {activeReVerify.mode === 'tampered' ? 'Tampered copy' : 'Exported proof'} ·{' '}
+                      {activeReVerify.report.durationMs.toFixed(1)} ms measured
+                    </span>
+                  </div>
+                  <ul className="compact-list">
+                    {activeReVerify.report.checks.map((c) => (
+                      <li key={c.id} className="reverify-check">
+                        {c.passed ? (
+                          <Check size={13} className="text-emerald shrink-0" />
+                        ) : (
+                          <AlertTriangle size={13} className="text-crimson shrink-0" />
+                        )}
+                        <div>
+                          <div className="workload-name">{c.label}</div>
+                          <div className="muted-xs">{c.detail}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 

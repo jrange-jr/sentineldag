@@ -1,6 +1,7 @@
 import { findAttackPaths } from './attackGraph';
 import { CircuitBreaker } from './circuitBreaker';
 import { canonicalStringify, createId, sha256Hex } from './crypto';
+import { computeProofHash, proofCliCommand } from './proofVerifier';
 import { computePolicyDiff } from './diff';
 import { validateAndSanitizeBundle } from './guardrails';
 import type { EpisodicPatternCache, PersistenceStore } from './memory';
@@ -685,15 +686,16 @@ export class SentinelOrchestrator {
         const totalWorkloads = verification.workloadResults.length;
         const passedWorkloads = verification.workloadResults.filter((w) => w.passed).length;
         const proofPayload = {
+          workloadPassRate: totalWorkloads === 0 ? 1 : passedWorkloads / totalWorkloads,
+        };
+        const proofHash = await computeProofHash({
           runId: ctx.runId,
           bundleId: ctx.originalBundle.id,
           attackPathsBefore: ctx.initialAttackPathsCount,
-          attackPathsAfter: 0,
-          workloadPassRate: totalWorkloads === 0 ? 1 : passedWorkloads / totalWorkloads,
+          workloadPassRate: proofPayload.workloadPassRate,
           cegarRounds: round,
-          finalPolicyCanonical: canonicalStringify(currentBundle.iam ?? currentBundle.k8s),
-        };
-        const proofHash = await sha256Hex(canonicalStringify(proofPayload));
+          finalBundle: currentBundle,
+        });
         const proof: ProofCertificate = {
           certificateId: createId('prf'),
           runId: ctx.runId,
@@ -708,7 +710,7 @@ export class SentinelOrchestrator {
           cacheHit,
           providerMode: proposer.mode,
           sha256: proofHash,
-          cliVerifyCommand: `npx tsx scripts/bench.ts --scenario ${ctx.originalBundle.id}`,
+          cliVerifyCommand: proofCliCommand(ctx.runId),
         };
 
         await this.emitSpan(
