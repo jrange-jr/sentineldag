@@ -1,0 +1,38 @@
+{
+  "name": "sentineldag",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Autonomous CEGAR Cloud IAM & Kubernetes RBAC Attack-Path Neutralizer",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "server": "tsx src/server/index.ts",
+    "start": "tsx src/server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "bench": "tsx scripts/bench.ts",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}

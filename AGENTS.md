@@ -29,3 +29,11 @@ NON-NEGOTIABLE RULES (ZERO EXCEPTIONS)
    - Commit clean Git checkpoints after every verified milestone and update `PROGRESS_LOG.md` so work resumes seamlessly after any quota pause.
    - Keep each autonomous sub-task tightly scoped (under ~15–20 tool steps per checkpoint) to prevent context drift.
    - Speak to the user strictly in simple, plain English. Never ask the user to debug code or write terminal commands.
+
+====================================================================
+ZYRELYX ASYNC-JUDGING SURVIVAL ADDENDUM (MASTER PATCH)
+====================================================================
+- Zero-Sleep Hosting Priority: Configure static $0.00 deployment (`vercel.json` for Vercel Hobby Free + `.github/workflows/deploy.yml` for GitHub Pages) with zero cold-start sleep through Jan 9, 2027.
+- Incognito & CORS Gate: Verify in `READY_TO_SUBMIT.md` that the live deployed URL opens cleanly in Incognito/Private mode with zero login walls, zero missing environment variables, and zero CORS errors.
+- Public Repo & README Check: Verify in `READY_TO_SUBMIT.md` that the repository is Public and renders `README.md` cleanly at the root.
+- Video Target Window: Target a 2.5 to 3.5 minute Technical Walkthrough Video (Public or Unlisted on YouTube or Vimeo).

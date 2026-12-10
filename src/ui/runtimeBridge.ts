@@ -1,0 +1,118 @@
+import { EpisodicPatternCache, InMemoryStore, type PersistenceStore } from '../core/memory';
+import { SentinelOrchestrator } from '../core/orchestrator';
+import { getScenarioById } from '../core/scenarios';
+import type { ChaosConfig, EpisodicPattern, ProviderConfig, RunResult, TraceSpan } from '../core/types';
+import { IndexedDbStore } from './indexedDbStore';
+
+export interface RuntimeInfo {
+  runtimeKind: 'node-server' | 'browser-wasm-free';
+  storageLabel: string;
+}
+
+class RuntimeBridge {
+  private backendAvailable: boolean | null = null;
+  private storageLabel = 'Detecting...';
+  private localStore: PersistenceStore;
+  private localCache: EpisodicPatternCache;
+  private localOrchestrator: SentinelOrchestrator;
+
+  constructor() {
+    this.localStore = typeof indexedDB !== 'undefined' ? new IndexedDbStore() : new InMemoryStore();
+    this.localCache = new EpisodicPatternCache(this.localStore);
+    this.localOrchestrator = new SentinelOrchestrator(this.localStore, this.localCache, {
+      retryBaseDelayMs: 65,
+    });
+  }
+
+  async detectRuntime(): Promise<RuntimeInfo> {
+    if (this.backendAvailable === null) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 500);
+        const res = await fetch('/api/health', { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = (await res.json()) as { status?: string; storageBackend?: string };
+          if (data.status === 'ok') {
+            this.backendAvailable = true;
+            this.storageLabel = data.storageBackend ?? 'Node SQLite WAL';
+            return { runtimeKind: 'node-server', storageLabel: this.storageLabel };
+          }
+        }
+      } catch {
+        // Static deployment fallback (GitHub Pages / Cloudflare Pages / Vercel)
+      }
+      this.backendAvailable = false;
+      this.storageLabel = this.localStore.backendName;
+    }
+
+    return {
+      runtimeKind: this.backendAvailable ? 'node-server' : 'browser-wasm-free',
+      storageLabel: this.storageLabel,
+    };
+  }
+
+  async executeRun(params: {
+    scenarioId?: string;
+    customBundle?: unknown;
+    provider: ProviderConfig;
+    chaos: ChaosConfig;
+    onSpan?: (span: TraceSpan) => void;
+  }): Promise<RunResult> {
+    const runtime = await this.detectRuntime();
+    if (runtime.runtimeKind === 'node-server') {
+      const res = await fetch('/api/runs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenarioId: params.scenarioId,
+          bundle: params.customBundle,
+          provider: params.provider,
+          chaos: params.chaos,
+          autoResumeOnCrash: true,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Server run failed (${res.status})`);
+      }
+      const result = (await res.json()) as RunResult;
+      for (const span of result.spans) {
+        params.onSpan?.(span);
+      }
+      return result;
+    }
+
+    const bundle = params.customBundle ?? (params.scenarioId ? getScenarioById(params.scenarioId) : undefined);
+    if (!bundle) {
+      throw new Error('Selected scenario or custom bundle could not be loaded.');
+    }
+    return this.localOrchestrator.run({
+      bundle,
+      provider: params.provider,
+      chaos: params.chaos,
+      autoResumeOnCrash: true,
+      onSpan: params.onSpan,
+    });
+  }
+
+  async listMemory(): Promise<EpisodicPattern[]> {
+    const runtime = await this.detectRuntime();
+    if (runtime.runtimeKind === 'node-server') {
+      const res = await fetch('/api/memory');
+      const data = (await res.json()) as { patterns: EpisodicPattern[] };
+      return data.patterns ?? [];
+    }
+    return this.localCache.listAll();
+  }
+
+  async clearMemory(): Promise<void> {
+    const runtime = await this.detectRuntime();
+    if (runtime.runtimeKind === 'node-server') {
+      await fetch('/api/memory', { method: 'DELETE' });
+      return;
+    }
+    await this.localCache.clear();
+  }
+}
+
+export const runtimeBridge = new RuntimeBridge();

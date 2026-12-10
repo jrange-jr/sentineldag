@@ -9,3 +9,14 @@
   - Created `ARCHITECTURE.md` with Phase 1 5-concept tournament results (SentinelDAG selected #1), explicit CEGAR DAG Mermaid diagram, failure-mode matrix, and upstream Binary Acceptance Criteria.
   - Created `LICENSE` (MIT), `THIRD_PARTY_DISCLOSURES.md`, `.gitignore`, and `PROGRESS_LOG.md`.
 - **Next**: Package setup (`package.json`, TypeScript/Vite/Vitest/ESLint configs), dependency installation, and upstream test suites (Test-First).
+
+## Checkpoint 1 — Core CEGAR Engine, Governance & Telemetry, Executive UI, and Benchmark Suite
+- **Timestamp**: 2026-12-10
+- **Completed**:
+  - Installed dependencies and wrote all 8 upstream test suites (`27/27` tests passing).
+  - Implemented full isomorphic `src/core/` CEGAR engine (6-stage AWS IAM evaluator, K8s RBAC evaluator, BFS attack-graph solver, independent Formal Verifier + UNSAT Core analyzer, iterative CEGAR synthesizer, Circuit Breaker, Local Deterministic & Live Gemini BYOK proposers, Guardrails, Governance Report, CEGAR Telemetry, 6 stress-test scenarios).
+  - Implemented `src/server/` (`node:sqlite` + atomic WAL fallback, REST + SSE streaming API).
+  - Implemented `src/ui/` executive 3-pane console with immediate Round 0 attack-graph preview, 1-click "Neutralize Attack Path", Custom Policy Input tab, Executive Governance Report tab, and CEGAR Telemetry histogram/trace diffs.
+  - Added `vercel.json` + `.github/workflows/deploy.yml` for $0 zero-sleep hosting.
+  - Generated live measured `BENCHMARK_RESULTS.md` (`npm run bench`: 100% convergence/outcome across all 6 scenarios, 66.7% episodic round reduction, 100% chaos recovery, 21/21 adversarial guardrail blocks).
+- **Next**: Execute Phase 3 Mandatory Triple-Check Verification Gate (Checks 1, 2, and 3) and record raw evidence in `VERIFICATION_REPORT.md`.
