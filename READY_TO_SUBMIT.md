@@ -25,7 +25,7 @@ Check off each item below before clicking **Submit** on Devpost:
 
 ### Step A — Put Your Project on Free Public GitHub (Using GitHub Desktop — Zero Terminal Commands)
 1. Download and open **GitHub Desktop** (free at `https://desktop.github.com`) and sign in to your free GitHub account.
-2. In the menu bar, click **File -> Add Local Repository...** and select this folder: `Desktop/genie-hackathon`.
+2. In the menu bar, click **File -> Add Local Repository...** and select this local project folder (`./`).
 3. Click **Publish repository** at the top right:
    - Name it `sentineldag` (or any clean name you prefer).
    - **IMPORTANT**: **Uncheck** *"Keep this code private"* so the repository is **Public**.
